@@ -7,7 +7,8 @@
   <title>NexusSched — Automated Academic Timetable & Conflict Resolution Engine</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 
@@ -17,65 +18,65 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <div class="brand">
-          <div class="brand-icon">N</div>
+          <div class="brand-icon"><span class="material-symbols-outlined">calendar_month</span></div>
           <div>
             <div class="brand-name">NexusSched</div>
-            <div class="brand-sub">Timetable Engine</div>
+            <div class="brand-sub">Academic Engine</div>
           </div>
         </div>
         <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="Close menu">&times;</button>
       </div>
 
       <nav class="sidebar-nav" id="sidebarNav">
-        <div class="nav-group-label" data-role-group="overview">Overview</div>
+        <div class="nav-group-label" data-role-group="overview">Command Center</div>
         <button class="nav-item active" data-page="dashboard" data-roles="admin,guest">
-          <span class="nav-icon">📊</span><span>Dashboard</span>
+          <span class="nav-icon material-symbols-outlined">dashboard</span><span>Dashboard</span>
         </button>
         <button class="nav-item" data-page="student-portal" data-roles="student" style="display:none;">
-          <span class="nav-icon">🎓</span><span>Student Portal</span>
+          <span class="nav-icon material-symbols-outlined">school</span><span>Student Portal</span>
         </button>
         <button class="nav-item" data-page="faculty-portal" data-roles="faculty" style="display:none;">
-          <span class="nav-icon">👩‍🏫</span><span>Faculty Portal</span>
+          <span class="nav-icon material-symbols-outlined">badge</span><span>Faculty Portal</span>
         </button>
 
         <div class="nav-group-label" data-role-group="admin">Institutional Data</div>
         <button class="nav-item" data-page="departments" data-roles="admin">
-          <span class="nav-icon">🏛️</span><span>Departments</span>
+          <span class="nav-icon material-symbols-outlined">account_balance</span><span>Departments</span>
         </button>
         <button class="nav-item" data-page="faculty" data-roles="admin">
-          <span class="nav-icon">👩‍🏫</span><span>Faculty</span>
+          <span class="nav-icon material-symbols-outlined">badge</span><span>Faculty</span>
         </button>
         <button class="nav-item" data-page="subjects" data-roles="admin">
-          <span class="nav-icon">📚</span><span>Subjects</span>
+          <span class="nav-icon material-symbols-outlined">menu_book</span><span>Subjects</span>
         </button>
         <button class="nav-item" data-page="batches" data-roles="admin">
-          <span class="nav-icon">🎓</span><span>Student Batches</span>
+          <span class="nav-icon material-symbols-outlined">groups</span><span>Student Batches</span>
         </button>
         <button class="nav-item" data-page="rooms" data-roles="admin">
-          <span class="nav-icon">🏫</span><span>Rooms &amp; Labs</span>
+          <span class="nav-icon material-symbols-outlined">meeting_room</span><span>Rooms &amp; Labs</span>
         </button>
         <button class="nav-item" data-page="csv-upload" data-roles="admin">
-          <span class="nav-icon">📁</span><span>CSV Upload</span>
+          <span class="nav-icon material-symbols-outlined">upload_file</span><span>CSV Upload</span>
         </button>
 
         <div class="nav-group-label" data-role-group="scheduling">Scheduling</div>
         <button class="nav-item" data-page="generate" data-roles="admin">
-          <span class="nav-icon">⚡</span><span>Generate Timetable</span>
+          <span class="nav-icon material-symbols-outlined">auto_awesome</span><span>Generate Timetable</span>
         </button>
         <button class="nav-item" data-page="timetable" data-roles="admin,guest">
-          <span class="nav-icon">📅</span><span>View Timetable</span>
+          <span class="nav-icon material-symbols-outlined">calendar_view_week</span><span>View Timetable</span>
         </button>
 
         <div class="nav-group-label" data-role-group="admin">Conflict Engine</div>
         <button class="nav-item" data-page="conflict-detection" data-roles="admin">
-          <span class="nav-icon">🔍</span><span>Conflict Detection</span>
+          <span class="nav-icon material-symbols-outlined">search</span><span>Conflict Detection</span>
           <span class="nav-badge" id="navConflictBadge" style="display:none;">0</span>
         </button>
         <button class="nav-item" data-page="conflict-explanation" data-roles="admin">
-          <span class="nav-icon">📖</span><span>Conflict Explanation</span>
+          <span class="nav-icon material-symbols-outlined">psychology</span><span>Conflict Explanation</span>
         </button>
         <button class="nav-item" data-page="conflict-resolution" data-roles="admin">
-          <span class="nav-icon">🛠️</span><span>Conflict Resolution</span>
+          <span class="nav-icon material-symbols-outlined">auto_fix_high</span><span>Conflict Resolution</span>
         </button>
       </nav>
 

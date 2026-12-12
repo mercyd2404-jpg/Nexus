@@ -516,55 +516,126 @@ function openModal(initialRole = 'student', initialMode = 'signin') {
     window.UI.openModal(
       `${ROLE_LABELS[selectedRole]} Portal — ${isSignUp ? 'Register' : 'Sign In'}`,
       `
-        <div class="portal-tabs" role="tablist">
-          <button type="button" class="portal-tab ${selectedRole === 'student' ? 'active' : ''}" data-role="student">🎓 Student</button>
-          <button type="button" class="portal-tab ${selectedRole === 'faculty' ? 'active' : ''}" data-role="faculty">👩‍🏫 Faculty</button>
-          <button type="button" class="portal-tab ${selectedRole === 'admin' ? 'active' : ''}" data-role="admin">🛡️ Admin</button>
-        </div>
+        <div class="auth-split-shell">
+          <div class="auth-split-aside">
+            <div>
+              <div class="brand">
+                <div class="brand-icon"><span class="material-symbols-outlined">calendar_month</span></div>
+                <div>
+                  <div class="brand-name">NexusSched</div>
+                  <div class="brand-sub">Academic Timetable Engine</div>
+                </div>
+              </div>
 
-        <div class="auth-tabs">
-          <button type="button" class="auth-tab ${!isSignUp ? 'active' : ''}" id="authTabSignIn">Sign In</button>
-          <button type="button" class="auth-tab ${isSignUp ? 'active' : ''}" id="authTabSignUp">Sign Up / Register</button>
-        </div>
+              <div class="auth-split-pill" style="margin-top:20px;">
+                <span class="auth-split-dot"></span>
+                <span>CSP Engine v2.4 Ready</span>
+              </div>
 
-        ${infoBanner}
-        <div id="authModalAlert" class="alert alert-danger" style="display:none;margin-bottom:12px;"></div>
+              <h2 class="auth-split-headline">Intelligent Academic Scheduling, Zero Conflicts.</h2>
+              <p class="auth-split-sub">
+                Automated timetable synthesis, real-time room &amp; faculty conflict diagnostics, and personalized student free-time planning in one unified platform.
+              </p>
 
-        <form id="authForm">
-          ${isSignUp ? `
-            <div class="form-group">
-              <label class="form-label" for="authName">Full Name</label>
-              <input type="text" id="authName" class="form-control" placeholder="Enter your full name" required autocomplete="name" />
+              <div class="auth-split-features">
+                <div class="auth-split-feature">
+                  <div class="auth-split-feature-icon"><span class="material-symbols-outlined">auto_awesome</span></div>
+                  <div>
+                    <div style="font-weight:600;font-size:13px;">Automated CSP Optimization</div>
+                    <div style="font-size:12px;color:rgba(238,240,255,0.72);">Generates clash-free schedules across departments and rooms in seconds.</div>
+                  </div>
+                </div>
+                <div class="auth-split-feature">
+                  <div class="auth-split-feature-icon"><span class="material-symbols-outlined">auto_fix_high</span></div>
+                  <div>
+                    <div style="font-weight:600;font-size:13px;">Explainable Conflict Resolution</div>
+                    <div style="font-size:12px;color:rgba(238,240,255,0.72);">Pinpoints invalid allocations and previews verified slot fixes.</div>
+                  </div>
+                </div>
+              </div>
             </div>
-          ` : ''}
 
-          <div class="form-group">
-            <label class="form-label" for="authEmail">Email Address</label>
-            <input type="email" id="authEmail" class="form-control" placeholder="${selectedRole}@university.edu" required autocomplete="email" />
+            <div class="auth-split-footer">
+              <span>Fall 2026–27 Academic Cycle</span>
+              <span style="font-family:'Spline Sans Mono',monospace;color:var(--cyan);">99.4% Uptime</span>
+            </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" for="authPassword">Password</label>
-            <input type="password" id="authPassword" class="form-control" placeholder="Minimum 6 characters" required autocomplete="${isSignUp ? 'new-password' : 'current-password'}" />
+          <div class="auth-split-main">
+            <button type="button" class="icon-btn auth-split-close" id="authSplitCloseBtn" aria-label="Close">&times;</button>
+            <div style="margin-bottom:14px;">
+              <h3 style="font-size:20px;font-weight:700;color:var(--text);">${ROLE_LABELS[selectedRole]} Portal — ${isSignUp ? 'Register' : 'Sign In'}</h3>
+              <p style="font-size:13px;color:var(--text-muted);">Select your institutional role to access your workspace.</p>
+            </div>
+
+            <div class="portal-tabs" role="tablist">
+              <button type="button" class="portal-tab ${selectedRole === 'student' ? 'active' : ''}" data-role="student">
+                <span class="material-symbols-outlined" style="font-size:17px;">school</span> Student
+              </button>
+              <button type="button" class="portal-tab ${selectedRole === 'faculty' ? 'active' : ''}" data-role="faculty">
+                <span class="material-symbols-outlined" style="font-size:17px;">badge</span> Faculty
+              </button>
+              <button type="button" class="portal-tab ${selectedRole === 'admin' ? 'active' : ''}" data-role="admin">
+                <span class="material-symbols-outlined" style="font-size:17px;">shield_person</span> Admin
+              </button>
+            </div>
+
+            <div class="auth-tabs">
+              <button type="button" class="auth-tab ${!isSignUp ? 'active' : ''}" id="authTabSignIn">Sign In</button>
+              <button type="button" class="auth-tab ${isSignUp ? 'active' : ''}" id="authTabSignUp">Sign Up / Register</button>
+            </div>
+
+            ${infoBanner}
+            <div id="authModalAlert" class="alert alert-danger" style="display:none;margin-bottom:12px;"></div>
+
+            <form id="authForm">
+              ${isSignUp ? `
+                <div class="form-group">
+                  <label class="form-label" for="authName">Full Name</label>
+                  <input type="text" id="authName" class="form-control" placeholder="Enter your full name" required autocomplete="name" />
+                </div>
+              ` : ''}
+
+              <div class="form-group">
+                <label class="form-label" for="authEmail">Email Address</label>
+                <input type="email" id="authEmail" class="form-control" placeholder="${selectedRole}@university.edu" required autocomplete="email" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="authPassword">Password</label>
+                <input type="password" id="authPassword" class="form-control" placeholder="Minimum 6 characters" required autocomplete="${isSignUp ? 'new-password' : 'current-password'}" />
+              </div>
+
+              ${renderRoleFields()}
+
+              <button type="submit" class="btn btn-primary btn-block" id="authSubmitBtn">
+                ${isSignUp ? `Register as ${ROLE_LABELS[selectedRole]}` : `Sign In to ${ROLE_LABELS[selectedRole]} Portal`}
+              </button>
+            </form>
+
+            <div class="auth-divider"><span>or quick preview without signing in</span></div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1;" id="authGuestBtn">
+                Continue as Demo / Guest
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="authSkipBtn">Skip</button>
+            </div>
           </div>
-
-          ${renderRoleFields()}
-
-          <button type="submit" class="btn btn-primary btn-block" id="authSubmitBtn">
-            ${isSignUp ? `Register as ${ROLE_LABELS[selectedRole]}` : `Sign In to ${ROLE_LABELS[selectedRole]} Portal`}
-          </button>
-        </form>
-
-        <div class="auth-divider"><span>or quick preview without signing in</span></div>
-
-        <button type="button" class="btn btn-outline btn-block" id="authGuestBtn">
-          Continue as Demo / Guest (Read-Only)
-        </button>
+        </div>
       `,
-      `
-        <button type="button" class="btn btn-outline btn-sm" id="authSkipBtn">Skip / Open Demo</button>
-      `
+      ''
     );
+
+    const modalEl = document.querySelector('#modalBackdrop .modal');
+    if (modalEl) modalEl.classList.add('modal-auth-split');
+    const splitCloseBtn = document.getElementById('authSplitCloseBtn');
+    if (splitCloseBtn) {
+      splitCloseBtn.onclick = () => {
+        markPromptDismissed();
+        window.UI.closeModal();
+      };
+    }
 
     document.querySelectorAll('.portal-tab').forEach(btn => {
       btn.onclick = () => {

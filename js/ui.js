@@ -30,6 +30,8 @@ const UI = (() => {
 
   function closeModal() {
     const backdrop = document.getElementById('modalBackdrop');
+    const modal = backdrop ? backdrop.querySelector('.modal') : null;
+    if (modal) modal.classList.remove('modal-auth-split');
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
   }

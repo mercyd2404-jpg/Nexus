@@ -707,11 +707,11 @@ const PortalModule = (() => {
         </div>
 
         <div class="smart-subnav">
-          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'overview' ? 'active' : ''}" data-smart-tab="overview">🏠 Overview &amp; Finder</button>
-          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'planner' ? 'active' : ''}" data-smart-tab="planner">🗓️ My Free-Time Planner</button>
-          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'project' ? 'active' : ''}" data-smart-tab="project">🛠️ My Project Progress</button>
-          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'events' ? 'active' : ''}" data-smart-tab="events">🎪 Explore Campus Opportunities</button>
-          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'weekly' ? 'active' : ''}" data-smart-tab="weekly">📅 Weekly &amp; Interests</button>
+          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'overview' ? 'active' : ''}" data-smart-tab="overview"><span class="material-symbols-outlined" style="font-size:17px;">today</span> Overview &amp; Finder</button>
+          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'planner' ? 'active' : ''}" data-smart-tab="planner"><span class="material-symbols-outlined" style="font-size:17px;">schedule</span> My Free-Time Planner</button>
+          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'project' ? 'active' : ''}" data-smart-tab="project"><span class="material-symbols-outlined" style="font-size:17px;">task_alt</span> My Project Progress</button>
+          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'events' ? 'active' : ''}" data-smart-tab="events"><span class="material-symbols-outlined" style="font-size:17px;">explore</span> Explore Campus Opportunities</button>
+          <button type="button" class="smart-subnav-btn ${studentActiveTab === 'weekly' ? 'active' : ''}" data-smart-tab="weekly"><span class="material-symbols-outlined" style="font-size:17px;">calendar_view_week</span> Weekly &amp; Interests</button>
         </div>
       </div>
 
@@ -1033,28 +1033,28 @@ const PortalModule = (() => {
             <div class="kpi-label">Faculty Member</div>
             <div class="kpi-value" style="font-size:18px;">${UI.escapeHtml(facName)}</div>
           </div>
-          <div class="kpi-icon">👩‍🏫</div>
+          <div class="kpi-icon"><span class="material-symbols-outlined">badge</span></div>
         </div>
         <div class="kpi-card">
           <div>
             <div class="kpi-label">Department / ID</div>
             <div class="kpi-value" style="font-size:18px;">${UI.escapeHtml([dept, facId].filter(Boolean).join(' • ') || 'Assigned')}</div>
           </div>
-          <div class="kpi-icon">🏛️</div>
+          <div class="kpi-icon"><span class="material-symbols-outlined">account_balance</span></div>
         </div>
         <div class="kpi-card">
           <div>
             <div class="kpi-label">Teaching Hours / Week</div>
             <div class="kpi-value">${facultySlots.length}</div>
           </div>
-          <div class="kpi-icon">📅</div>
+          <div class="kpi-icon"><span class="material-symbols-outlined">calendar_view_week</span></div>
         </div>
         <div class="kpi-card">
           <div>
             <div class="kpi-label">Assigned Batches</div>
             <div class="kpi-value">${uniqueBatches.size}</div>
           </div>
-          <div class="kpi-icon">🎓</div>
+          <div class="kpi-icon"><span class="material-symbols-outlined">groups</span></div>
         </div>
       </div>
 
