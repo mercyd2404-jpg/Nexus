@@ -328,6 +328,11 @@ async function signInWithRole({ email, password, expectedRole }) {
       throw new Error(`This account is registered as a ${actualLabel}. Please use the ${actualLabel} login tab.`);
     }
 
+    if (profile.role === 'student' && !profile.batch) {
+      const batches = window.Store ? window.Store.getAll('batches') : [];
+      profile.batch = batches.find(b => b.id === 'BAT-CS3C')?.id || batches[0]?.id || 'BAT-CS3C';
+    }
+
     currentUser = cred.user;
     currentProfile = profile;
     try { localStorage.removeItem(GUEST_MODE_KEY); } catch (_) {}
@@ -352,12 +357,24 @@ async function registerWithRole({ name, email, password, role, batch, facultyId,
     throw new Error('Please enter your Full Name.');
   }
 
-  if (role === 'student' && !(batch || '').trim()) {
-    throw new Error('Please select or enter your Student Batch.');
+  let resolvedBatch = (batch || '').trim();
+  if (role === 'student' && !resolvedBatch) {
+    const batches = window.Store ? window.Store.getAll('batches') : [];
+    resolvedBatch = batches.find(b => b.id === 'BAT-CS3C')?.id || batches[0]?.id || 'BAT-CS3C';
   }
 
   if (role === 'faculty' && !(facultyName || '').trim()) {
     throw new Error('Please select or enter your Faculty Name.');
+  }
+
+  let resolvedFacultyId = (facultyId || '').trim();
+  if (role === 'faculty' && !resolvedFacultyId && window.Store) {
+    const facList = window.Store.getAll('faculty');
+    const matched = facList.find(
+      f => (f.email || '').toLowerCase() === email.trim().toLowerCase() ||
+           (f.name || '').toLowerCase() === (facultyName || cleanName).trim().toLowerCase()
+    );
+    if (matched) resolvedFacultyId = matched.id;
   }
 
   if (role === 'admin') {
@@ -373,8 +390,8 @@ async function registerWithRole({ name, email, password, role, batch, facultyId,
       name: cleanName,
       email: email.trim(),
       role,
-      batch: role === 'student' ? (batch || '').trim() : '',
-      facultyId: role === 'faculty' ? (facultyId || '').trim() : '',
+      batch: role === 'student' ? resolvedBatch : '',
+      facultyId: role === 'faculty' ? resolvedFacultyId : '',
       facultyName: role === 'faculty' ? (facultyName || cleanName).trim() : '',
       department: role === 'faculty' ? (department || '').trim() : '',
       createdAt: new Date().toISOString()
@@ -402,7 +419,7 @@ async function registerWithRole({ name, email, password, role, batch, facultyId,
 }
 
 async function signOutUser(showToast = true) {
-  if (auth && currentUser) {
+  if (auth && currentUser && !currentUser.isDemoSession) {
     try {
       await signOut(auth);
     } catch (err) {
@@ -414,6 +431,21 @@ async function signOutUser(showToast = true) {
   notifyAuthListeners();
   if (window.UI && showToast) {
     window.UI.toast('Signed out successfully', 'success');
+  }
+}
+
+function enterDemoRole(role, demoProfile) {
+  currentUser = {
+    uid: `demo_${role}_${demoProfile.facultyId || demoProfile.batch || 'user'}`,
+    email: demoProfile.email,
+    isDemoSession: true
+  };
+  currentProfile = { ...demoProfile, role };
+  markPromptDismissed();
+  notifyAuthListeners();
+  if (window.UI) {
+    window.UI.closeModal();
+    window.UI.toast(`Signed in as ${demoProfile.name} (${ROLE_LABELS[role]})`, 'success');
   }
 }
 
@@ -613,7 +645,27 @@ function openModal(initialRole = 'student', initialMode = 'signin') {
               </button>
             </form>
 
-            <div class="auth-divider"><span>or quick preview without signing in</span></div>
+            <div class="auth-divider"><span>or quick demo account (live synced schedule)</span></div>
+
+            ${!isSignUp && selectedRole === 'faculty' ? `
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                ${(window.Store ? window.Store.getAll('faculty') : []).slice(0, 5).map(f => `
+                  <button type="button" class="btn btn-outline btn-xs" data-demo-fac="${window.UI.escapeHtml(f.id)}">
+                    ${window.UI.escapeHtml(f.name)}
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${!isSignUp && selectedRole === 'student' ? `
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+                ${(window.Store ? window.Store.getAll('batches') : []).slice(0, 4).map(b => `
+                  <button type="button" class="btn btn-outline btn-xs" data-demo-stu="${window.UI.escapeHtml(b.id)}">
+                    Student (${window.UI.escapeHtml(b.id)})
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-outline btn-sm" style="flex:1;" id="authGuestBtn">
@@ -679,6 +731,31 @@ function openModal(initialRole = 'student', initialMode = 'signin') {
 
     document.getElementById('authGuestBtn').onclick = () => continueAsGuest(true);
     document.getElementById('authSkipBtn').onclick = () => continueAsGuest(false);
+
+    document.querySelectorAll('[data-demo-fac]').forEach(btn => {
+      btn.onclick = () => {
+        const fac = (window.Store ? window.Store.getAll('faculty') : []).find(f => f.id === btn.dataset.demoFac);
+        if (!fac) return;
+        enterDemoRole('faculty', {
+          name: fac.name,
+          email: fac.email,
+          facultyId: fac.id,
+          facultyName: fac.name,
+          department: fac.department
+        });
+      };
+    });
+
+    document.querySelectorAll('[data-demo-stu]').forEach(btn => {
+      btn.onclick = () => {
+        const batchId = btn.dataset.demoStu;
+        enterDemoRole('student', {
+          name: `Student (${batchId})`,
+          email: `${batchId.toLowerCase()}@university.edu`,
+          batch: batchId
+        });
+      };
+    });
 
     const form = document.getElementById('authForm');
     form.onsubmit = async e => {

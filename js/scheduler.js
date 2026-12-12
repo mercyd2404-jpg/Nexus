@@ -198,7 +198,7 @@ const SchedulerModule = (() => {
     const assignments = [];
     const unassigned = [...tasks];
     let steps = 0;
-    const MAX_STEPS = 8000;
+    const MAX_STEPS = 25000;
 
     function getDomain(task) {
       const fac = allFaculty.find(f => f.id === task.subject.facultyId);
@@ -301,6 +301,7 @@ const SchedulerModule = (() => {
           type: task.subject.type,
           facultyId: choice.fac.id,
           facultyName: choice.fac.name,
+          facultyEmail: choice.fac.email || '',
           batchId: task.batch.id,
           department: task.batch.department,
           roomId: choice.room.id,

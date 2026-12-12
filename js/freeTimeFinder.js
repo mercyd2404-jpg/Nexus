@@ -540,15 +540,25 @@ const FreeTimeFinder = (() => {
     };
   }
 
-  function analyzeFacultyDay({ facultyId, facultyName, dayName, now = new Date() }) {
+  function analyzeFacultyDay({ facultyId, facultyName, facultyEmail, dayName, now = new Date() }) {
     const timetables = Store.getAll('timetables');
     const activeTT = timetables[0] || null;
     const allSlots = activeTT?.slots || [];
+    const allFaculty = Store.getAll('faculty');
+    const cleanId = (facultyId || '').trim().toLowerCase();
+    const cleanName = (facultyName || '').trim().toLowerCase();
+    const cleanEmail = (facultyEmail || '').trim().toLowerCase();
 
     const facultySlots = allSlots.filter(s => {
       if (s.day !== dayName) return false;
-      if (facultyId && s.facultyId && s.facultyId.toLowerCase() === facultyId.toLowerCase()) return true;
-      return Boolean(facultyName) && (s.facultyName || '').toLowerCase() === facultyName.toLowerCase();
+      if (cleanId && (s.facultyId || '').trim().toLowerCase() === cleanId) return true;
+      if (cleanEmail) {
+        const slotEmail = (s.facultyEmail || '').trim().toLowerCase();
+        if (slotEmail && slotEmail === cleanEmail) return true;
+        const facRec = allFaculty.find(f => f.id === s.facultyId);
+        if (facRec && (facRec.email || '').trim().toLowerCase() === cleanEmail) return true;
+      }
+      return Boolean(cleanName) && (s.facultyName || '').trim().toLowerCase() === cleanName;
     });
 
     const dayRelation = getDayRelation(dayName, now);

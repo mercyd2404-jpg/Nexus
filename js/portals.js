@@ -113,7 +113,9 @@ const PortalModule = (() => {
 
     const studentName = demoActive ? demoData.student.name : (profile?.name || 'Student');
     const studentEmail = profile?.email || '';
-    const batchId = demoActive ? demoData.student.batch : (profile?.batch || '');
+    const allBatches = Store.getAll('batches');
+    const fallbackBatch = allBatches.find(b => b.id === 'BAT-CS3C')?.id || allBatches[0]?.id || 'BAT-CS3C';
+    const batchId = demoActive ? demoData.student.batch : (profile?.batch || fallbackBatch);
     const deptLabel = demoActive ? `${demoData.student.department} • Sem ${demoData.student.semester}` : '';
     const now = new Date();
 
@@ -1004,6 +1006,7 @@ const PortalModule = (() => {
     const profile = window.AuthModule ? window.AuthModule.getProfile() : null;
     const facName = profile?.facultyName || profile?.name || 'Faculty';
     const facId = profile?.facultyId || '';
+    const facEmail = profile?.email || '';
     const dept = profile?.department || '';
     const selectedDay = Store.getSelectedDay();
     const dayIdx = Store.DAYS.indexOf(selectedDay);
@@ -1011,15 +1014,26 @@ const PortalModule = (() => {
     const timetables = Store.getAll('timetables');
     const activeTT = timetables[0] || null;
     const allSlots = activeTT?.slots || [];
+    const allFaculty = Store.getAll('faculty');
+    const cleanId = facId.trim().toLowerCase();
+    const cleanEmail = facEmail.trim().toLowerCase();
+    const cleanName = facName.trim().toLowerCase();
 
     const facultySlots = allSlots.filter(s => {
-      if (facId && s.facultyId && s.facultyId.toLowerCase() === facId.toLowerCase()) return true;
-      return (s.facultyName || '').toLowerCase() === facName.toLowerCase();
+      if (cleanId && (s.facultyId || '').trim().toLowerCase() === cleanId) return true;
+      if (cleanEmail) {
+        const slotEmail = (s.facultyEmail || '').trim().toLowerCase();
+        if (slotEmail && slotEmail === cleanEmail) return true;
+        const facRec = allFaculty.find(f => f.id === s.facultyId);
+        if (facRec && (facRec.email || '').trim().toLowerCase() === cleanEmail) return true;
+      }
+      return Boolean(cleanName) && (s.facultyName || '').trim().toLowerCase() === cleanName;
     });
 
     const dayAnalysis = FreeTimeFinder.analyzeFacultyDay({
       facultyId: facId,
       facultyName: facName,
+      facultyEmail: facEmail,
       dayName: selectedDay,
       now: new Date()
     });

@@ -113,6 +113,7 @@ function saveAll(entity, list) {
     }).catch(err => {
       console.warn(`Firestore write fallback to local cache for "${entity}":`, err);
       syncMode = 'local-cache';
+      notifyListeners({ hasPendingWrites: false, fromCache: true, syncMode, entity });
       if (!warnedOffline && window.UI) {
         warnedOffline = true;
         window.UI.toast(`Saved locally (Firestore unavailable: ${err.message})`, 'warning');
@@ -121,6 +122,7 @@ function saveAll(entity, list) {
   } catch (err) {
     console.warn(`Firestore unavailable for "${entity}", saved to local cache:`, err);
     syncMode = 'local-cache';
+    notifyListeners({ hasPendingWrites: false, fromCache: true, syncMode, entity });
     return Promise.resolve();
   }
 }
@@ -139,6 +141,92 @@ function logActivity(action, detail) {
   return saveAll('activities', activities);
 }
 
+function buildDemoTimetable(faculty, subjects, batches, rooms) {
+  const slots = [];
+  const isBusy = (day, slot, facId, roomId, batchId) =>
+    slots.some(a =>
+      a.day === day &&
+      a.slot === slot &&
+      (a.facultyId === facId || a.roomId === roomId || a.batchId === batchId)
+    );
+
+  batches.forEach(batch => {
+    const batchSubjects = subjects.filter(
+      s => s.department === batch.department && String(s.semester) === String(batch.semester)
+    );
+
+    batchSubjects.forEach(subj => {
+      const fac = faculty.find(f => f.id === subj.facultyId);
+      if (!fac) return;
+      const validRooms = rooms.filter(r =>
+        (subj.type === 'Lab' ? r.type === 'Lab' : r.type === 'Classroom') &&
+        r.capacity >= batch.studentCount
+      );
+      if (!validRooms.length) return;
+
+      const sessionsNeeded = subj.type === 'Lab'
+        ? Math.max(1, Math.floor((subj.weeklyHours || 2) / 2))
+        : (subj.weeklyHours || 3);
+      const durationSlots = subj.type === 'Lab' ? 2 : 1;
+
+      for (let i = 0; i < sessionsNeeded; i++) {
+        // Order days to spread subjects across the week and balance daily load
+        const orderedDays = [...DAYS]
+          .filter(d => (fac.availableDays || DAYS).includes(d))
+          .sort((a, b) => {
+            const aSame = slots.filter(x => x.batchId === batch.id && x.day === a && x.subjectCode === subj.code).length;
+            const bSame = slots.filter(x => x.batchId === batch.id && x.day === b && x.subjectCode === subj.code).length;
+            if (aSame !== bSame) return aSame - bSame;
+            const aCount = slots.filter(x => x.batchId === batch.id && x.day === a).length;
+            const bCount = slots.filter(x => x.batchId === batch.id && x.day === b).length;
+            return aCount - bCount;
+          });
+
+        let placed = false;
+        for (const day of orderedDays) {
+          for (let sIdx = 0; sIdx <= DEFAULT_SLOTS.length - durationSlots; sIdx++) {
+            const needed = DEFAULT_SLOTS.slice(sIdx, sIdx + durationSlots);
+            for (const room of validRooms) {
+              if (needed.every(sl => !isBusy(day, sl, fac.id, room.id, batch.id))) {
+                needed.forEach((slotLabel, offset) => {
+                  slots.push({
+                    id: `${batch.id}_${subj.code}_${i + 1}_${offset}`,
+                    day,
+                    slot: slotLabel,
+                    subjectCode: subj.code,
+                    subjectName: subj.name,
+                    type: subj.type,
+                    facultyId: fac.id,
+                    facultyName: fac.name,
+                    facultyEmail: fac.email || '',
+                    batchId: batch.id,
+                    department: batch.department,
+                    roomId: room.id,
+                    roomName: room.name
+                  });
+                });
+                placed = true;
+                break;
+              }
+            }
+            if (placed) break;
+          }
+          if (placed) break;
+        }
+      }
+    });
+  });
+
+  return [{
+    id: 'TT-DEMO-2026',
+    department: 'ALL',
+    semester: '3',
+    createdAt: new Date().toISOString(),
+    slots,
+    unscheduled: []
+  }];
+}
+
 function buildDemoDatasets() {
   const departments = [
     { id: 'DEPT-CS', name: 'Computer Science & Engineering', code: 'CSE' },
@@ -149,41 +237,49 @@ function buildDemoDatasets() {
   const allDays = [...DAYS];
 
   const faculty = [
-    { id: 'FAC-101', name: 'Dr. Aarav Sharma', department: 'CSE', email: 'aarav.sharma@nexus.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
-    { id: 'FAC-102', name: 'Prof. Priya Nair', department: 'CSE', email: 'priya.nair@nexus.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
-    { id: 'FAC-103', name: 'Dr. Rohan Verma', department: 'CSE', email: 'rohan.verma@nexus.edu', availableDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], availableSlots: DEFAULT_SLOTS },
-    { id: 'FAC-104', name: 'Prof. Sneha Iyer', department: 'ECE', email: 'sneha.iyer@nexus.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
-    { id: 'FAC-105', name: 'Dr. Vikram Patel', department: 'ME', email: 'vikram.patel@nexus.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS }
+    { id: 'FAC-101', name: 'Dr. Ananya Sharma', department: 'CSE', specialization: 'AI & ML', email: 'ananya.sharma@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-102', name: 'Prof. Rajesh Kulkarni', department: 'CSE', specialization: 'Data Structures & Algorithms', email: 'rajesh.kulkarni@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-103', name: 'Dr. Meera Nair', department: 'CSE', specialization: 'Database Management Systems', email: 'meera.nair@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-104', name: 'Prof. Vikram Deshmukh', department: 'CSE', specialization: 'Operating Systems & Networks', email: 'vikram.deshmukh@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-105', name: 'Dr. Priya Menon', department: 'CSE', specialization: 'Software Engineering', email: 'priya.menon@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-106', name: 'Prof. Sneha Iyer', department: 'ECE', specialization: 'Digital Signal Processing', email: 'sneha.iyer@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-107', name: 'Dr. Vikram Patel', department: 'ME', specialization: 'Thermodynamics', email: 'vikram.patel@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS }
   ];
 
   const subjects = [
-    { code: 'CS301', name: 'Data Structures & Algorithms', department: 'CSE', semester: '3', facultyId: 'FAC-101', weeklyHours: 3, type: 'Theory' },
-    { code: 'CS302', name: 'Database Management Systems', department: 'CSE', semester: '3', facultyId: 'FAC-102', weeklyHours: 3, type: 'Theory' },
-    { code: 'CS303', name: 'Operating Systems', department: 'CSE', semester: '3', facultyId: 'FAC-103', weeklyHours: 3, type: 'Theory' },
-    { code: 'CS304L', name: 'Algorithms & DBMS Lab', department: 'CSE', semester: '3', facultyId: 'FAC-101', weeklyHours: 2, type: 'Lab' },
-    { code: 'EC301', name: 'Digital Signal Processing', department: 'ECE', semester: '3', facultyId: 'FAC-104', weeklyHours: 3, type: 'Theory' },
-    { code: 'ME301', name: 'Thermodynamics', department: 'ME', semester: '3', facultyId: 'FAC-105', weeklyHours: 3, type: 'Theory' }
+    { code: 'CS301', name: 'Data Structures & Algorithms', department: 'CSE', semester: '3', facultyId: 'FAC-102', weeklyHours: 3, type: 'Theory' },
+    { code: 'CS302', name: 'Database Management Systems', department: 'CSE', semester: '3', facultyId: 'FAC-103', weeklyHours: 3, type: 'Theory' },
+    { code: 'CS303', name: 'Operating Systems & Networks', department: 'CSE', semester: '3', facultyId: 'FAC-104', weeklyHours: 3, type: 'Theory' },
+    { code: 'CS304', name: 'Software Engineering', department: 'CSE', semester: '3', facultyId: 'FAC-105', weeklyHours: 2, type: 'Theory' },
+    { code: 'CS305', name: 'AI & Machine Learning', department: 'CSE', semester: '3', facultyId: 'FAC-101', weeklyHours: 3, type: 'Theory' },
+    { code: 'CS306L', name: 'Algorithms & DBMS Lab', department: 'CSE', semester: '3', facultyId: 'FAC-102', weeklyHours: 2, type: 'Lab' },
+    { code: 'EC301', name: 'Digital Signal Processing', department: 'ECE', semester: '3', facultyId: 'FAC-106', weeklyHours: 3, type: 'Theory' },
+    { code: 'ME301', name: 'Thermodynamics', department: 'ME', semester: '3', facultyId: 'FAC-107', weeklyHours: 3, type: 'Theory' }
   ];
 
   const batches = [
-    { id: 'BAT-CSE3A', department: 'CSE', semester: '3', section: 'A', studentCount: 55 },
-    { id: 'BAT-CSE3B', department: 'CSE', semester: '3', section: 'B', studentCount: 50 },
-    { id: 'BAT-ECE3A', department: 'ECE', semester: '3', section: 'A', studentCount: 45 }
+    { id: 'BAT-CS3C', department: 'CSE', semester: '3', section: 'C', studentCount: 52 },
+    { id: 'BAT-CS3A', department: 'CSE', semester: '3', section: 'A', studentCount: 55 },
+    { id: 'BAT-CS3B', department: 'CSE', semester: '3', section: 'B', studentCount: 50 },
+    { id: 'BAT-EC3B', department: 'ECE', semester: '3', section: 'B', studentCount: 45 }
   ];
 
   const rooms = [
     { id: 'RM-101', name: 'Lecture Hall 101', type: 'Classroom', capacity: 70, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'RM-102', name: 'Lecture Hall 102', type: 'Classroom', capacity: 60, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
-    { id: 'RM-103', name: 'Seminar Room 103', type: 'Classroom', capacity: 48, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'RM-103', name: 'Seminar Room 103', type: 'Classroom', capacity: 55, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'RM-104', name: 'Lecture Hall 104', type: 'Classroom', capacity: 60, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'LAB-201', name: 'Computing Lab 201', type: 'Lab', capacity: 60, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'LAB-202', name: 'Systems Lab 202', type: 'Lab', capacity: 55, availableDays: allDays, availableSlots: DEFAULT_SLOTS }
   ];
+
+  const timetables = buildDemoTimetable(faculty, subjects, batches, rooms);
 
   const activities = [
     {
       id: 'ACT-INIT',
       action: 'Demo Data Initialized',
-      detail: 'Loaded sample departments, faculty, subjects, batches, and rooms to Firestore.',
+      detail: `Loaded ${faculty.length} faculty, ${batches.length} batches, and ${timetables[0].slots.length} synced class slots across Mon–Sat.`,
       timestamp: new Date().toISOString()
     }
   ];
@@ -194,7 +290,7 @@ function buildDemoDatasets() {
     subjects,
     batches,
     rooms,
-    timetables: [],
+    timetables,
     conflicts: [],
     activities
   };
