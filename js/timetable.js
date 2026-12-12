@@ -6,6 +6,7 @@ const TimetableModule = (() => {
   let viewMode = 'batch';
   let filterVal = '';
   let searchQuery = '';
+  let dayFilterMode = 'all'; // 'all' | 'selected'
 
   function render(container) {
     const timetables = Store.getAll('timetables');
@@ -46,6 +47,9 @@ const TimetableModule = (() => {
       return matchView && matchSearch;
     });
 
+    const selectedDay = Store.getSelectedDay ? Store.getSelectedDay() : Store.DAYS[0];
+    const visibleDays = dayFilterMode === 'selected' ? [selectedDay] : Store.DAYS;
+
     container.innerHTML = `
       <div class="card">
         <div class="card-header">
@@ -63,6 +67,10 @@ const TimetableModule = (() => {
               <select class="form-control" id="ttFilterSelect">
                 ${options.map(o => `<option value="${UI.escapeHtml(o)}" ${filterVal === o ? 'selected' : ''}>${UI.escapeHtml(o)}</option>`).join('')}
               </select>
+              <select class="form-control" id="ttDaySelect">
+                <option value="all" ${dayFilterMode === 'all' ? 'selected' : ''}>All Days (Highlight ${UI.escapeHtml(selectedDay)})</option>
+                ${Store.DAYS.map(d => `<option value="${d}" ${dayFilterMode === 'selected' && d === selectedDay ? 'selected' : ''}>${d} Only</option>`).join('')}
+              </select>
               <input type="text" class="form-control" id="ttSearchInput" placeholder="Search subject, faculty, room..." value="${UI.escapeHtml(searchQuery)}" />
             </div>
             <div>
@@ -75,16 +83,16 @@ const TimetableModule = (() => {
               <thead>
                 <tr>
                   <th class="tt-time-col">Time Slot</th>
-                  ${Store.DAYS.map(d => `<th>${d}</th>`).join('')}
+                  ${visibleDays.map(d => `<th class="${d === selectedDay ? 'tt-active-day' : ''}">${d}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>
                 ${Store.DEFAULT_SLOTS.map(timeSlot => `
                   <tr>
                     <td class="tt-time-col">${timeSlot}</td>
-                    ${Store.DAYS.map(day => {
+                    ${visibleDays.map(day => {
                       const cellSlots = filteredSlots.filter(s => s.day === day && s.slot === timeSlot);
-                      return `<td>
+                      return `<td class="${day === selectedDay ? 'tt-active-day' : ''}">
                         ${cellSlots.map(cs => `
                           <div class="tt-slot-card ${cs.type === 'Lab' ? 'lab' : ''} ${conflictSlotIds.has(cs.id) ? 'conflict' : ''}" data-slot-id="${UI.escapeHtml(cs.id)}">
                             <div class="tt-slot-title">${UI.escapeHtml(cs.subjectCode)} — ${UI.escapeHtml(cs.subjectName)}</div>
@@ -113,6 +121,16 @@ const TimetableModule = (() => {
 
     document.getElementById('ttFilterSelect').onchange = e => {
       filterVal = e.target.value;
+      render(container);
+    };
+
+    document.getElementById('ttDaySelect').onchange = e => {
+      if (e.target.value === 'all') {
+        dayFilterMode = 'all';
+      } else {
+        dayFilterMode = 'selected';
+        if (Store.setSelectedDay) Store.setSelectedDay(e.target.value);
+      }
       render(container);
     };
 

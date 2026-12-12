@@ -315,6 +315,30 @@ function init() {
   return initPromise;
 }
 
+function getTodayDayName(date = new Date()) {
+  const weekDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const name = weekDays[date.getDay()];
+  return DAYS.includes(name) ? name : DAYS[0];
+}
+
+let selectedDay = getTodayDayName();
+
+function getSelectedDay() {
+  if (!DAYS.includes(selectedDay)) {
+    selectedDay = getTodayDayName();
+  }
+  return selectedDay;
+}
+
+function setSelectedDay(dayName, notify = false) {
+  if (!DAYS.includes(dayName)) return selectedDay;
+  selectedDay = dayName;
+  if (notify) {
+    notifyListeners({ selectedDayChanged: true, selectedDay });
+  }
+  return selectedDay;
+}
+
 const Store = {
   DAYS,
   DEFAULT_SLOTS,
@@ -324,7 +348,10 @@ const Store = {
   saveAll,
   logActivity,
   seedDemoData,
-  getSyncStatus
+  getSyncStatus,
+  getTodayDayName,
+  getSelectedDay,
+  setSelectedDay
 };
 
 window.Store = Store;

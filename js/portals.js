@@ -117,9 +117,10 @@ const PortalModule = (() => {
     const deptLabel = demoActive ? `${demoData.student.department} • Sem ${demoData.student.semester}` : '';
     const now = new Date();
 
-    if (!studentSelectedDay || !Store.DAYS.includes(studentSelectedDay)) {
-      studentSelectedDay = FreeTimeFinder.getTodayDayName(now);
+    if (!Store.DAYS.includes(studentSelectedDay)) {
+      studentSelectedDay = Store.getSelectedDay();
     }
+    studentSelectedDay = Store.getSelectedDay();
 
     const todayFormatted = now.toLocaleDateString('en-US', {
       weekday: 'long',
@@ -195,7 +196,7 @@ const PortalModule = (() => {
       <div class="smart-kpi-4">
         <div class="card smart-summary-card">
           <div class="card-body">
-            <div class="smart-summary-label">Classes Today</div>
+            <div class="smart-summary-label">${analysis.isToday ? 'Classes Today' : `Classes on ${UI.escapeHtml(studentSelectedDay)}`}</div>
             <div class="smart-summary-value">${analysis.summary.totalClasses}</div>
             <div class="smart-summary-stats">
               <span class="badge badge-success">${analysis.summary.completedClasses} Completed</span>
@@ -206,7 +207,7 @@ const PortalModule = (() => {
 
         <div class="card smart-summary-card">
           <div class="card-body">
-            <div class="smart-summary-label">Total Free Time</div>
+            <div class="smart-summary-label">${analysis.isToday ? 'Total Free Time Today' : `Total Free Time (${UI.escapeHtml(studentSelectedDay)})`}</div>
             <div class="smart-summary-value">${FreeTimeFinder.formatDuration(analysis.summary.totalFreeMins)}</div>
             <div class="smart-summary-stats">
               <span class="badge badge-info">${analysis.summary.freePeriodCount} Free Period${analysis.summary.freePeriodCount === 1 ? '' : 's'}</span>
@@ -257,7 +258,7 @@ const PortalModule = (() => {
       <!-- Daily Timetable Timeline -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title">Daily Timetable Timeline — ${UI.escapeHtml(demoActive ? 'Demo Day (CSE A)' : studentSelectedDay)}</div>
+          <div class="card-title">Daily Timetable Timeline — ${UI.escapeHtml(studentSelectedDay)}${demoActive ? ' (Demo • CSE A)' : ''}</div>
           <span class="badge badge-info">Auto Free-Period Detection</span>
         </div>
         <div class="card-body">
@@ -744,22 +745,22 @@ const PortalModule = (() => {
 
     document.getElementById('smartPrevDayBtn').onclick = () => {
       if (dayIdx > 0) {
-        studentSelectedDay = Store.DAYS[dayIdx - 1];
+        studentSelectedDay = Store.setSelectedDay(Store.DAYS[dayIdx - 1]);
         renderStudent(container);
       }
     };
     document.getElementById('smartNextDayBtn').onclick = () => {
       if (dayIdx < Store.DAYS.length - 1) {
-        studentSelectedDay = Store.DAYS[dayIdx + 1];
+        studentSelectedDay = Store.setSelectedDay(Store.DAYS[dayIdx + 1]);
         renderStudent(container);
       }
     };
     document.getElementById('smartTodayBtn').onclick = () => {
-      studentSelectedDay = FreeTimeFinder.getTodayDayName(new Date());
+      studentSelectedDay = Store.setSelectedDay(Store.getTodayDayName());
       renderStudent(container);
     };
     document.getElementById('smartDaySelect').onchange = e => {
-      studentSelectedDay = e.target.value;
+      studentSelectedDay = Store.setSelectedDay(e.target.value);
       renderStudent(container);
     };
 
@@ -1004,6 +1005,8 @@ const PortalModule = (() => {
     const facName = profile?.facultyName || profile?.name || 'Faculty';
     const facId = profile?.facultyId || '';
     const dept = profile?.department || '';
+    const selectedDay = Store.getSelectedDay();
+    const dayIdx = Store.DAYS.indexOf(selectedDay);
 
     const timetables = Store.getAll('timetables');
     const activeTT = timetables[0] || null;
@@ -1012,6 +1015,13 @@ const PortalModule = (() => {
     const facultySlots = allSlots.filter(s => {
       if (facId && s.facultyId && s.facultyId.toLowerCase() === facId.toLowerCase()) return true;
       return (s.facultyName || '').toLowerCase() === facName.toLowerCase();
+    });
+
+    const dayAnalysis = FreeTimeFinder.analyzeFacultyDay({
+      facultyId: facId,
+      facultyName: facName,
+      dayName: selectedDay,
+      now: new Date()
     });
 
     const assignedMap = new Map();
@@ -1027,20 +1037,44 @@ const PortalModule = (() => {
     const uniqueBatches = new Set(facultySlots.map(s => s.batchId));
 
     container.innerHTML = `
+      <div class="card">
+        <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:18px;font-weight:700;">${UI.escapeHtml(facName)}</div>
+            <div style="font-size:13px;color:var(--text-muted);">${UI.escapeHtml([dept, facId].filter(Boolean).join(' • ') || 'Faculty Portal')}</div>
+          </div>
+          <div class="day-selector-bar">
+            <button type="button" class="btn btn-outline btn-sm" id="facPrevDayBtn" ${dayIdx <= 0 ? 'disabled' : ''}>← Prev</button>
+            <select class="form-control form-control-sm" id="facDaySelect">
+              ${Store.DAYS.map(d => `<option value="${d}" ${d === selectedDay ? 'selected' : ''}>${d}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-outline btn-sm" id="facTodayBtn">Today</button>
+            <button type="button" class="btn btn-outline btn-sm" id="facNextDayBtn" ${dayIdx >= Store.DAYS.length - 1 ? 'disabled' : ''}>Next →</button>
+          </div>
+        </div>
+      </div>
+
       <div class="kpi-grid">
         <div class="kpi-card">
           <div>
-            <div class="kpi-label">Faculty Member</div>
-            <div class="kpi-value" style="font-size:18px;">${UI.escapeHtml(facName)}</div>
+            <div class="kpi-label">${dayAnalysis.isToday ? 'Classes Today' : `Classes on ${UI.escapeHtml(selectedDay)}`}</div>
+            <div class="kpi-value">${dayAnalysis.summary.totalClasses}</div>
+            <div class="smart-summary-stats" style="margin-top:6px;">
+              <span class="badge badge-success">${dayAnalysis.summary.completedClasses} Completed</span>
+              <span class="badge badge-primary">${dayAnalysis.summary.upcomingClasses} Upcoming</span>
+            </div>
           </div>
           <div class="kpi-icon"><span class="material-symbols-outlined">badge</span></div>
         </div>
         <div class="kpi-card">
           <div>
-            <div class="kpi-label">Department / ID</div>
-            <div class="kpi-value" style="font-size:18px;">${UI.escapeHtml([dept, facId].filter(Boolean).join(' • ') || 'Assigned')}</div>
+            <div class="kpi-label">${dayAnalysis.isToday ? 'Free Time Today' : `Free Time (${UI.escapeHtml(selectedDay)})`}</div>
+            <div class="kpi-value">${FreeTimeFinder.formatDuration(dayAnalysis.summary.totalFreeMins)}</div>
+            <div class="smart-summary-stats" style="margin-top:6px;">
+              <span class="badge badge-info">${dayAnalysis.summary.freePeriodCount} Free Window(s)</span>
+            </div>
           </div>
-          <div class="kpi-icon"><span class="material-symbols-outlined">account_balance</span></div>
+          <div class="kpi-icon"><span class="material-symbols-outlined">schedule</span></div>
         </div>
         <div class="kpi-card">
           <div>
@@ -1055,6 +1089,37 @@ const PortalModule = (() => {
             <div class="kpi-value">${uniqueBatches.size}</div>
           </div>
           <div class="kpi-icon"><span class="material-symbols-outlined">groups</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Daily Classes — ${UI.escapeHtml(selectedDay)}</div>
+          <span class="badge badge-info">${dayAnalysis.classes.length} Session(s)</span>
+        </div>
+        <div class="card-body">
+          ${dayAnalysis.classes.length ? `
+            <div class="smart-timeline">
+              ${dayAnalysis.classes.map(c => `
+                <div class="smart-timeline-item is-class">
+                  <div class="smart-time-col">
+                    <div class="smart-time-range">${UI.escapeHtml(c.startLabel)} – ${UI.escapeHtml(c.endLabel)}</div>
+                    <div class="smart-time-dur">${FreeTimeFinder.formatDuration(c.durationMins)}</div>
+                  </div>
+                  <div class="smart-item-body">
+                    <div class="smart-item-top">
+                      <div class="smart-item-title">${UI.escapeHtml(c.subjectCode)} — ${UI.escapeHtml(c.subjectName)}</div>
+                      <span class="badge ${statusBadgeClass(c.status)}">${UI.escapeHtml(c.status)}</span>
+                    </div>
+                    <div class="smart-item-meta">
+                      <span>🏫 ${UI.escapeHtml(c.roomName)}</span>
+                      <span>🎓 ${UI.escapeHtml(c.batchId)}</span>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<p class="smart-muted">No classes assigned on ${UI.escapeHtml(selectedDay)}.</p>`}
         </div>
       </div>
 
@@ -1105,6 +1170,27 @@ const PortalModule = (() => {
         </div>
       ` : ''}
     `;
+
+    document.getElementById('facPrevDayBtn').onclick = () => {
+      if (dayIdx > 0) {
+        Store.setSelectedDay(Store.DAYS[dayIdx - 1]);
+        renderFaculty(container);
+      }
+    };
+    document.getElementById('facNextDayBtn').onclick = () => {
+      if (dayIdx < Store.DAYS.length - 1) {
+        Store.setSelectedDay(Store.DAYS[dayIdx + 1]);
+        renderFaculty(container);
+      }
+    };
+    document.getElementById('facTodayBtn').onclick = () => {
+      Store.setSelectedDay(Store.getTodayDayName());
+      renderFaculty(container);
+    };
+    document.getElementById('facDaySelect').onchange = e => {
+      Store.setSelectedDay(e.target.value);
+      renderFaculty(container);
+    };
 
     bindSlotClicks(container, facultySlots);
   }

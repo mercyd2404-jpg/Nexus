@@ -45,44 +45,88 @@ const FreeTimeFinder = (() => {
       interests: ['coding', 'robotics', 'photography', 'entrepreneurship'],
       slotOrder: ['09:00-10:00', '10:00-11:00', '11:00-12:00', '13:00-14:00', '14:00-15:00', '15:00-16:00'],
       lunchBreak: { startMin: 12 * 60, endMin: 13 * 60, label: '12:00 PM – 1:00 PM', title: 'Lunch Break' },
-      classes: [
-        {
-          id: 'DEMO_CLS_1',
-          slot: '09:00-10:00',
-          subjectCode: 'CS501',
-          subjectName: 'Data Structures',
-          facultyName: 'Dr. Aarav Sharma',
-          roomName: 'Room 101',
-          roomId: 'RM-101',
-          batchId: 'CSE A',
-          department: 'Computer Science',
-          type: 'Theory'
-        },
-        {
-          id: 'DEMO_CLS_2',
-          slot: '11:00-12:00',
-          subjectCode: 'CS502',
-          subjectName: 'Java Programming',
-          facultyName: 'Prof. Priya Nair',
-          roomName: 'Room 102',
-          roomId: 'RM-102',
-          batchId: 'CSE A',
-          department: 'Computer Science',
-          type: 'Theory'
-        },
-        {
-          id: 'DEMO_CLS_3',
-          slot: '13:00-14:00',
-          subjectCode: 'MA501',
-          subjectName: 'Mathematics',
-          facultyName: 'Dr. Rohan Verma',
-          roomName: 'Room 103',
-          roomId: 'RM-103',
-          batchId: 'CSE A',
-          department: 'Computer Science',
-          type: 'Theory'
-        }
-      ],
+      classesByDay: {
+        Monday: [
+          {
+            id: 'DEMO_MON_1', slot: '09:00-10:00', subjectCode: 'CS501', subjectName: 'Data Structures',
+            facultyName: 'Dr. Aarav Sharma', roomName: 'Room 101', roomId: 'RM-101', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          },
+          {
+            id: 'DEMO_MON_2', slot: '11:00-12:00', subjectCode: 'CS502', subjectName: 'Java Programming',
+            facultyName: 'Prof. Priya Nair', roomName: 'Room 102', roomId: 'RM-102', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          },
+          {
+            id: 'DEMO_MON_3', slot: '13:00-14:00', subjectCode: 'MA501', subjectName: 'Mathematics',
+            facultyName: 'Dr. Rohan Verma', roomName: 'Room 103', roomId: 'RM-103', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          }
+        ],
+        Tuesday: [
+          {
+            id: 'DEMO_TUE_1', slot: '09:00-10:00', subjectCode: 'CS503', subjectName: 'Operating Systems',
+            facultyName: 'Dr. Rohan Verma', roomName: 'Room 101', roomId: 'RM-101', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          },
+          {
+            id: 'DEMO_TUE_2', slot: '10:00-11:00', subjectCode: 'CS504', subjectName: 'Database Management Systems',
+            facultyName: 'Prof. Priya Nair', roomName: 'Room 102', roomId: 'RM-102', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          },
+          {
+            id: 'DEMO_TUE_3', slot: '13:00-14:00', subjectCode: 'CS505L', subjectName: 'Algorithms & DBMS Lab',
+            facultyName: 'Dr. Aarav Sharma', roomName: 'Computing Lab 201', roomId: 'LAB-201', batchId: 'CSE A', department: 'Computer Science', type: 'Lab'
+          },
+          {
+            id: 'DEMO_TUE_4', slot: '14:00-15:00', subjectCode: 'CS505L', subjectName: 'Algorithms & DBMS Lab',
+            facultyName: 'Dr. Aarav Sharma', roomName: 'Computing Lab 201', roomId: 'LAB-201', batchId: 'CSE A', department: 'Computer Science', type: 'Lab'
+          }
+        ],
+        Wednesday: [
+          {
+            id: 'DEMO_WED_1', slot: '10:00-11:00', subjectCode: 'CS506', subjectName: 'Computer Networks',
+            facultyName: 'Prof. Sneha Iyer', roomName: 'Room 104', roomId: 'RM-104', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          },
+          {
+            id: 'DEMO_WED_2', slot: '14:00-15:00', subjectCode: 'CS507', subjectName: 'Software Engineering',
+            facultyName: 'Dr. Ananya', roomName: 'Room 102', roomId: 'RM-102', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          }
+        ],
+        Thursday: [
+          {
+            id: 'DEMO_THU_1', slot: '09:00-10:00', subjectCode: 'CS501', subjectName: 'Data Structures',
+            facultyName: 'Dr. Aarav Sharma', roomName: 'Room 101', roomId: 'RM-101', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          },
+          {
+            id: 'DEMO_THU_2', slot: '11:00-12:00', subjectCode: 'CS506', subjectName: 'Computer Networks',
+            facultyName: 'Prof. Sneha Iyer', roomName: 'Room 104', roomId: 'RM-104', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          },
+          {
+            id: 'DEMO_THU_3', slot: '13:00-14:00', subjectCode: 'MA501', subjectName: 'Mathematics',
+            facultyName: 'Dr. Rohan Verma', roomName: 'Room 103', roomId: 'RM-103', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          },
+          {
+            id: 'DEMO_THU_4', slot: '14:00-15:00', subjectCode: 'CS504', subjectName: 'Database Management Systems',
+            facultyName: 'Prof. Priya Nair', roomName: 'Room 102', roomId: 'RM-102', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          }
+        ],
+        Friday: [
+          {
+            id: 'DEMO_FRI_1', slot: '09:00-10:00', subjectCode: 'CS502L', subjectName: 'Java Programming Lab',
+            facultyName: 'Prof. Priya Nair', roomName: 'Systems Lab 202', roomId: 'LAB-202', batchId: 'CSE A', department: 'Computer Science', type: 'Lab'
+          },
+          {
+            id: 'DEMO_FRI_2', slot: '10:00-11:00', subjectCode: 'CS502L', subjectName: 'Java Programming Lab',
+            facultyName: 'Prof. Priya Nair', roomName: 'Systems Lab 202', roomId: 'LAB-202', batchId: 'CSE A', department: 'Computer Science', type: 'Lab'
+          },
+          {
+            id: 'DEMO_FRI_3', slot: '13:00-14:00', subjectCode: 'CS503', subjectName: 'Operating Systems',
+            facultyName: 'Dr. Rohan Verma', roomName: 'Room 101', roomId: 'RM-101', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          }
+        ],
+        Saturday: [
+          {
+            id: 'DEMO_SAT_1', slot: '10:00-11:00', subjectCode: 'CS599', subjectName: 'Project Seminar & Review',
+            facultyName: 'Dr. Ananya', roomName: 'Seminar Hall', roomId: 'RM-105', batchId: 'CSE A', department: 'Computer Science', type: 'Theory'
+          }
+        ]
+      },
       project: {
         isDemo: true,
         title: 'Smart Attendance System',
@@ -334,13 +378,13 @@ const FreeTimeFinder = (() => {
     const allSlots = activeTT?.slots || [];
 
     const daySlots = demo
-      ? demo.classes
+      ? (demo.classesByDay[dayName] || [])
       : (batchId
           ? allSlots.filter(s => (s.batchId || '').toLowerCase() === batchId.toLowerCase() && s.day === dayName)
           : []);
 
-    const dayRelation = demo ? 'today' : getDayRelation(dayName, now);
-    const nowMins = demo ? (10 * 60 + 15) : (now.getHours() * 60 + now.getMinutes());
+    const dayRelation = getDayRelation(dayName, now);
+    const nowMins = now.getHours() * 60 + now.getMinutes();
 
     const slotOrder = demo ? [...demo.slotOrder] : [...Store.DEFAULT_SLOTS];
     daySlots.forEach(s => {
@@ -477,6 +521,7 @@ const FreeTimeFinder = (() => {
 
     return {
       isDemo: Boolean(demo),
+      isToday: dayRelation === 'today',
       hasTimetable: Boolean(demo || activeTT),
       timetableId: demo ? 'DEMO-TT' : (activeTT?.id || null),
       dayName,
@@ -492,6 +537,114 @@ const FreeTimeFinder = (() => {
         freePeriodCount: freePeriods.length,
         totalFreeMins
       }
+    };
+  }
+
+  function analyzeFacultyDay({ facultyId, facultyName, dayName, now = new Date() }) {
+    const timetables = Store.getAll('timetables');
+    const activeTT = timetables[0] || null;
+    const allSlots = activeTT?.slots || [];
+
+    const facultySlots = allSlots.filter(s => {
+      if (s.day !== dayName) return false;
+      if (facultyId && s.facultyId && s.facultyId.toLowerCase() === facultyId.toLowerCase()) return true;
+      return Boolean(facultyName) && (s.facultyName || '').toLowerCase() === facultyName.toLowerCase();
+    });
+
+    const dayRelation = getDayRelation(dayName, now);
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+
+    const slotOrder = [...Store.DEFAULT_SLOTS];
+    facultySlots.forEach(s => {
+      if (s.slot && !slotOrder.includes(s.slot)) slotOrder.push(s.slot);
+    });
+
+    const parsedSlots = slotOrder
+      .map(label => {
+        const range = parseSlotRange(label);
+        return range ? { label, ...range } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.startMin - b.startMin);
+
+    const classes = [];
+    const freePeriods = [];
+    let pendingFree = null;
+
+    const flushFree = () => {
+      if (!pendingFree) return;
+      freePeriods.push(pendingFree);
+      pendingFree = null;
+    };
+
+    parsedSlots.forEach(slotMeta => {
+      const match = facultySlots.find(s => s.slot === slotMeta.label && !s.cancelled);
+      if (match) {
+        flushFree();
+        classes.push({
+          ...match,
+          ...slotMeta,
+          startLabel: formatTime12(slotMeta.startMin),
+          endLabel: formatTime12(slotMeta.endMin),
+          durationMins: slotMeta.endMin - slotMeta.startMin,
+          status: getClassStatus({ ...match, ...slotMeta }, dayRelation, nowMins)
+        });
+      } else if (pendingFree && pendingFree.endMin === slotMeta.startMin) {
+        pendingFree.endMin = slotMeta.endMin;
+        pendingFree.endLabel = formatTime12(slotMeta.endMin);
+        pendingFree.durationMins = pendingFree.endMin - pendingFree.startMin;
+      } else {
+        flushFree();
+        pendingFree = {
+          id: `FAC_FREE_${dayName}_${slotMeta.label}`,
+          startMin: slotMeta.startMin,
+          endMin: slotMeta.endMin,
+          startLabel: formatTime12(slotMeta.startMin),
+          endLabel: formatTime12(slotMeta.endMin),
+          durationMins: slotMeta.endMin - slotMeta.startMin
+        };
+      }
+    });
+    flushFree();
+
+    return {
+      isToday: dayRelation === 'today',
+      dayName,
+      classes,
+      freePeriods,
+      summary: {
+        totalClasses: classes.length,
+        completedClasses: classes.filter(c => c.status === 'Completed').length,
+        upcomingClasses: classes.filter(c => c.status === 'Upcoming' || c.status === 'Ongoing').length,
+        freePeriodCount: freePeriods.length,
+        totalFreeMins: freePeriods.reduce((acc, f) => acc + f.durationMins, 0)
+      }
+    };
+  }
+
+  function analyzeAdminDay({ dayName, now = new Date() }) {
+    const timetables = Store.getAll('timetables');
+    const activeTT = timetables[0] || null;
+    const allSlots = activeTT?.slots || [];
+    const daySlots = allSlots.filter(s => s.day === dayName && !s.cancelled);
+    const dayRelation = getDayRelation(dayName, now);
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+
+    let completed = 0;
+    let upcoming = 0;
+    daySlots.forEach(s => {
+      const range = parseSlotRange(s.slot);
+      const status = range ? getClassStatus({ ...s, ...range }, dayRelation, nowMins) : 'Upcoming';
+      if (status === 'Completed') completed++;
+      else upcoming++;
+    });
+
+    return {
+      isToday: dayRelation === 'today',
+      dayName,
+      totalClasses: daySlots.length,
+      completedClasses: completed,
+      upcomingClasses: upcoming
     };
   }
 
@@ -812,6 +965,8 @@ const FreeTimeFinder = (() => {
     getGreeting,
     getTodayDayName,
     analyzeDay,
+    analyzeFacultyDay,
+    analyzeAdminDay,
     generateOpportunities,
     buildSlotPlan,
     buildNotifications

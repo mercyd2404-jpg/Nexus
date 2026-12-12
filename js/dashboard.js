@@ -12,6 +12,12 @@ const DashboardModule = (() => {
     const conflicts = Store.getAll('conflicts');
     const activities = Store.getAll('activities');
 
+    const selectedDay = Store.getSelectedDay ? Store.getSelectedDay() : Store.DAYS[0];
+    const dayIdx = Store.DAYS.indexOf(selectedDay);
+    const adminDay = window.FreeTimeFinder
+      ? FreeTimeFinder.analyzeAdminDay({ dayName: selectedDay, now: new Date() })
+      : { isToday: false, dayName: selectedDay, totalClasses: 0, completedClasses: 0, upcomingClasses: 0 };
+
     let scheduledCount = 0;
     let unscheduledCount = 0;
     timetables.forEach(tt => {
@@ -20,23 +26,42 @@ const DashboardModule = (() => {
     });
 
     const kpis = [
+      { label: adminDay.isToday ? 'Classes Today' : `Classes on ${selectedDay}`, value: adminDay.totalClasses, sub: `${adminDay.completedClasses} Completed • ${adminDay.upcomingClasses} Upcoming`, icon: '📅' },
       { label: 'Total Departments', value: depts.length, icon: '🏛️' },
       { label: 'Total Faculty', value: faculty.length, icon: '👩‍🏫' },
       { label: 'Total Subjects', value: subjects.length, icon: '📚' },
       { label: 'Student Batches', value: batches.length, icon: '🎓' },
       { label: 'Classrooms & Labs', value: rooms.length, icon: '🏫' },
       { label: 'Scheduled Classes', value: scheduledCount, icon: '✅' },
-      { label: 'Unscheduled Classes', value: unscheduledCount, icon: '⏳' },
       { label: 'Detected Conflicts', value: conflicts.length, icon: '⚠️' }
     ];
 
     container.innerHTML = `
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 18px;">
+          <div style="font-size:13.5px;font-weight:600;color:var(--text);">
+            Daily Snapshot: <span style="color:var(--primary);">${UI.escapeHtml(selectedDay)}</span>
+            <span class="badge badge-success" style="margin-left:8px;">${adminDay.completedClasses} Completed</span>
+            <span class="badge badge-primary" style="margin-left:4px;">${adminDay.upcomingClasses} Upcoming</span>
+          </div>
+          <div class="day-selector-bar">
+            <button type="button" class="btn btn-outline btn-xs" id="dashPrevDayBtn" ${dayIdx <= 0 ? 'disabled' : ''}>← Prev</button>
+            <select class="form-control form-control-sm" id="dashDaySelect">
+              ${Store.DAYS.map(d => `<option value="${d}" ${d === selectedDay ? 'selected' : ''}>${d}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-outline btn-xs" id="dashTodayBtn">Today</button>
+            <button type="button" class="btn btn-outline btn-xs" id="dashNextDayBtn" ${dayIdx >= Store.DAYS.length - 1 ? 'disabled' : ''}>Next →</button>
+          </div>
+        </div>
+      </div>
+
       <div class="kpi-grid">
         ${kpis.map(k => `
           <div class="kpi-card">
             <div>
               <div class="kpi-label">${k.label}</div>
               <div class="kpi-value">${k.value}</div>
+              ${k.sub ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">${k.sub}</div>` : ''}
             </div>
             <div class="kpi-icon">${k.icon}</div>
           </div>
@@ -117,8 +142,8 @@ const DashboardModule = (() => {
     `;
 
     drawBarChart('deptChart', depts.map(d => d.code), [
-      { label: 'Subjects', color: '#4f46e5', data: depts.map(d => subjects.filter(s => s.department === d.code).length) },
-      { label: 'Batches', color: '#0ea5e9', data: depts.map(d => batches.filter(b => b.department === d.code).length) }
+      { label: 'Subjects', color: '#3563E9', data: depts.map(d => subjects.filter(s => s.department === d.code).length) },
+      { label: 'Batches', color: '#006780', data: depts.map(d => batches.filter(b => b.department === d.code).length) }
     ]);
 
     const dayCounts = Store.DAYS.map(day => {
@@ -129,8 +154,29 @@ const DashboardModule = (() => {
       return c;
     });
     drawBarChart('weeklyChart', Store.DAYS.map(d => d.slice(0, 3)), [
-      { label: 'Classes', color: '#10b981', data: dayCounts }
+      { label: 'Classes', color: '#0F766E', data: dayCounts }
     ]);
+
+    document.getElementById('dashPrevDayBtn').onclick = () => {
+      if (dayIdx > 0) {
+        Store.setSelectedDay(Store.DAYS[dayIdx - 1]);
+        render(container);
+      }
+    };
+    document.getElementById('dashNextDayBtn').onclick = () => {
+      if (dayIdx < Store.DAYS.length - 1) {
+        Store.setSelectedDay(Store.DAYS[dayIdx + 1]);
+        render(container);
+      }
+    };
+    document.getElementById('dashTodayBtn').onclick = () => {
+      Store.setSelectedDay(Store.getTodayDayName());
+      render(container);
+    };
+    document.getElementById('dashDaySelect').onchange = e => {
+      Store.setSelectedDay(e.target.value);
+      render(container);
+    };
   }
 
   function drawBarChart(canvasId, labels, series) {

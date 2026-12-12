@@ -1,0 +1,56 @@
+/* NexusSched — Google Stitch Design System Theme
+ * Deep Navy (#101B35), Royal Blue (#3563E9 / #0848D0), Soft Cyan (#76DCFF / #006780)
+ * Typography: Plus Jakarta Sans, Instrument Sans, Spline Sans Mono
+ */
+
+:root {
+  --stitch-navy: #101B35;
+  --stitch-navy-surface: #1F2944;
+  --stitch-royal: #3563E9;
+  --stitch-royal-dark: #0848D0;
+  --stitch-cyan: #76DCFF;
+  --stitch-cyan-dark: #006780;
+  --stitch-bg: #F5F7FF;
+  --stitch-surface: #FFFFFF;
+  --stitch-surface-low: #F2F3FF;
+  --stitch-surface-container: #EAEDFF;
+  --stitch-outline: #C4C5D7;
+  --stitch-muted: #434654;
+}
+
+.day-selector-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.day-selector-bar .form-control {
+  min-width: 130px;
+}
+
+.kpi-card {
+  border-color: var(--stitch-outline);
+  box-shadow: 0 4px 16px -2px rgba(16, 27, 53, 0.06);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -4px rgba(16, 27, 53, 0.1);
+}
+
+.card {
+  border-color: var(--stitch-outline);
+  box-shadow: 0 4px 16px -2px rgba(16, 27, 53, 0.06);
+}
+
+.tt-grid th.tt-active-day,
+.tt-grid td.tt-active-day {
+  background: #EEF2FF;
+}
+
+.tt-grid th.tt-active-day {
+  color: var(--stitch-royal-dark);
+  border-bottom: 2px solid var(--stitch-royal);
+}
