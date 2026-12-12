@@ -54,3 +54,44 @@
   color: var(--stitch-royal-dark);
   border-bottom: 2px solid var(--stitch-royal);
 }
+
+/* Live Demo Showcase & Future ERP Vision */
+.demo-showcase-host {
+  position: relative;
+  z-index: 15;
+  padding: 18px 24px 0;
+  overflow: visible;
+}
+.demo-showcase-panel {
+  border: 1px solid var(--stitch-royal);
+}
+.demo-steps-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.demo-erp-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F2F3FF 100%);
+}
+.demo-erp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.demo-erp-item {
+  padding: 12px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  border: 1px solid var(--stitch-outline);
+  font-size: 12.5px;
+}
+.demo-erp-item strong {
+  display: block;
+  color: var(--stitch-navy);
+  margin-bottom: 4px;
+}
+.demo-erp-item p {
+  color: var(--stitch-muted);
+  margin: 0;
+}

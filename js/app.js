@@ -75,9 +75,14 @@ const App = (() => {
     });
 
     const quickGen = document.getElementById('quickGenerateBtn');
+    const demoBtn = document.getElementById('demoShowcaseBtn');
     const resetBtn = document.getElementById('resetDemoBtn');
     if (quickGen) quickGen.style.display = isAdmin ? 'inline-flex' : 'none';
+    if (demoBtn) demoBtn.style.display = (isAdmin || role === 'guest') ? 'inline-flex' : 'none';
     if (resetBtn) resetBtn.style.display = isAdmin ? 'block' : 'none';
+    if (!isAdmin && role !== 'guest' && window.DemoShowcase && window.DemoShowcase.isActive()) {
+      window.DemoShowcase.toggle(false);
+    }
   }
 
   function navigate(page) {

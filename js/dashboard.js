@@ -141,6 +141,8 @@ const DashboardModule = (() => {
           </div>
         </div>
       </div>
+
+      ${window.DemoShowcase ? DemoShowcase.renderFutureErpBanner() : ''}
     `;
 
     drawBarChart('deptChart', depts.map(d => d.code), [

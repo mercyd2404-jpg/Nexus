@@ -111,9 +111,12 @@
           <button class="auth-pill" id="authStatusBtn" type="button" title="Sign In or Switch Portal">Sign In</button>
           <button class="btn btn-outline btn-xs" id="authSignOutTopBtn" type="button" style="display:none;">Sign Out</button>
           <span class="status-pill" id="engineStatusPill">CSP Engine Ready</span>
+          <button class="btn btn-outline btn-sm" id="demoShowcaseBtn" data-action="demo-showcase" type="button"><span class="material-symbols-outlined" style="font-size:16px;">slideshow</span> Demo Showcase</button>
           <button class="btn btn-primary btn-sm" id="quickGenerateBtn">+ Generate Timetable</button>
         </div>
       </header>
+
+      <section id="demoShowcaseContainer" class="demo-showcase-host" style="display:none;"></section>
 
       <main class="content-area" id="mainContent">
         <!-- Dynamic page content rendered here -->
@@ -151,6 +154,7 @@
   <script defer src="js/timetable.js"></script>
   <script defer src="js/conflicts.js"></script>
   <script defer src="js/export.js"></script>
+  <script defer src="js/demoShowcase.js"></script>
   <script defer src="js/freeTimeFinder.js"></script>
   <script defer src="js/portals.js"></script>
   <script defer src="js/app.js"></script>
