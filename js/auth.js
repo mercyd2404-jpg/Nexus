@@ -42,6 +42,63 @@ function getProfile() {
   return currentProfile;
 }
 
+function getStudentPlanner() {
+  const uid = currentUser?.uid || 'guest';
+  const defaults = {
+    completed: {},
+    dismissed: {},
+    activeId: null,
+    interests: [],
+    project: null,
+    savedEvents: {},
+    registeredEvents: {},
+    acceptedPlans: {},
+    demoActive: false
+  };
+  if (currentProfile?.smartFinder) {
+    return { ...defaults, ...currentProfile.smartFinder };
+  }
+  try {
+    const raw = localStorage.getItem(`nexus_sched_finder_${uid}`);
+    if (raw) return { ...defaults, ...JSON.parse(raw) };
+  } catch (_) {}
+  return defaults;
+}
+
+async function saveStudentPlanner(smartFinder) {
+  const uid = currentUser?.uid || 'guest';
+  const payload = {
+    completed: smartFinder?.completed || {},
+    dismissed: smartFinder?.dismissed || {},
+    activeId: smartFinder?.activeId || null,
+    interests: Array.isArray(smartFinder?.interests) ? smartFinder.interests : [],
+    project: smartFinder?.project || null,
+    savedEvents: smartFinder?.savedEvents || {},
+    registeredEvents: smartFinder?.registeredEvents || {},
+    acceptedPlans: smartFinder?.acceptedPlans || {},
+    demoActive: Boolean(smartFinder?.demoActive),
+    updatedAt: new Date().toISOString()
+  };
+
+  try {
+    localStorage.setItem(`nexus_sched_finder_${uid}`, JSON.stringify(payload));
+  } catch (_) {}
+
+  if (currentProfile) {
+    currentProfile.smartFinder = payload;
+    cacheProfileLocally(uid, currentProfile);
+  }
+
+  if (currentUser && db) {
+    try {
+      await setDoc(doc(db, 'users', currentUser.uid), { smartFinder: payload }, { merge: true });
+    } catch (err) {
+      console.warn('Firestore smartFinder sync failed, saved locally:', err);
+    }
+  }
+  return payload;
+}
+
 function getCurrentUser() {
   return currentUser;
 }
@@ -620,6 +677,8 @@ const AuthModule = {
   continueAsGuest,
   getCurrentUser,
   getProfile,
+  getStudentPlanner,
+  saveStudentPlanner,
   getRole,
   isGuestMode,
   isReadOnly,
