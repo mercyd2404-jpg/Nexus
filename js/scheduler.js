@@ -270,7 +270,28 @@ const SchedulerModule = (() => {
 
       const [task] = unassigned.splice(bestIdx, 1);
 
-      for (const choice of bestDomain) {
+      // Value ordering heuristic: spread subjects across different days and balance daily load per batch
+      const orderedDomain = [...bestDomain].sort((a, b) => {
+        const aSameSubjOnDay = assignments.filter(
+          x => x.batchId === task.batch.id && x.day === a.day && x.subjectCode === task.subject.code
+        ).length;
+        const bSameSubjOnDay = assignments.filter(
+          x => x.batchId === task.batch.id && x.day === b.day && x.subjectCode === task.subject.code
+        ).length;
+        if (aSameSubjOnDay !== bSameSubjOnDay) return aSameSubjOnDay - bSameSubjOnDay;
+
+        const aBatchDayCount = assignments.filter(
+          x => x.batchId === task.batch.id && x.day === a.day
+        ).length;
+        const bBatchDayCount = assignments.filter(
+          x => x.batchId === task.batch.id && x.day === b.day
+        ).length;
+        if (aBatchDayCount !== bBatchDayCount) return aBatchDayCount - bBatchDayCount;
+
+        return a.sIdx - b.sIdx;
+      });
+
+      for (const choice of orderedDomain) {
         const added = choice.neededSlots.map((slot, offset) => ({
           id: `${task.taskId}_${offset}`,
           day: choice.day,

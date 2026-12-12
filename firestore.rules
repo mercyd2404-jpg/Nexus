@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Reference Firestore Security Rules for NexusSched (project: academic-timetable)
+// Allows read/write access to the academic_timetable collection for both
+// authenticated users and Guest / Demo Scheduler sessions.
+// For production, restrict writes to `request.auth != null`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /academic_timetable/{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

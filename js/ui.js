@@ -50,3 +50,4 @@ const UI = (() => {
 
   return { escapeHtml, toast, openModal, closeModal, confirmDialog };
 })();
+window.UI = UI;

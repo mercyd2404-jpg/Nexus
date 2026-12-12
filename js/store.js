@@ -14,6 +14,7 @@ import {
 } from './firebase.js';
 
 const COLLECTION_NAME = 'academic_timetable';
+const CACHE_PREFIX = 'nexus_sched_cache_';
 const ENTITIES = [
   'departments',
   'faculty',
@@ -43,6 +44,39 @@ const listeners = new Set();
 let unsubscribeSnapshot = null;
 let initPromise = null;
 let isReady = false;
+let syncMode = 'connecting'; // 'connecting' | 'firestore' | 'local-cache'
+let warnedOffline = false;
+
+function saveToLocalCache(entity, list) {
+  try {
+    localStorage.setItem(CACHE_PREFIX + entity, JSON.stringify(list));
+  } catch (err) {
+    console.warn(`Local cache write skipped for "${entity}":`, err);
+  }
+}
+
+function loadFromLocalCache() {
+  let loadedAny = false;
+  ENTITIES.forEach(entity => {
+    try {
+      const raw = localStorage.getItem(CACHE_PREFIX + entity);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          state[entity] = parsed;
+          if (parsed.length > 0) loadedAny = true;
+        }
+      }
+    } catch (err) {
+      console.warn(`Local cache read failed for "${entity}":`, err);
+    }
+  });
+  return loadedAny;
+}
+
+function getSyncStatus() {
+  return syncMode;
+}
 
 function subscribe(callback) {
   listeners.add(callback);
@@ -67,17 +101,28 @@ function getAll(entity) {
 function saveAll(entity, list) {
   const normalized = Array.isArray(list) ? list : [];
   state[entity] = normalized;
+  saveToLocalCache(entity, normalized);
 
-  const ref = doc(db, COLLECTION_NAME, entity);
-  return setDoc(ref, {
-    items: normalized,
-    updatedAt: serverTimestamp()
-  }).catch(err => {
-    console.error(`Firestore write failed for "${entity}":`, err);
-    if (window.UI) {
-      window.UI.toast(`Failed to save ${entity} to Firestore: ${err.message}`, 'error');
-    }
-  });
+  try {
+    const ref = doc(db, COLLECTION_NAME, entity);
+    return setDoc(ref, {
+      items: normalized,
+      updatedAt: serverTimestamp()
+    }).then(() => {
+      syncMode = 'firestore';
+    }).catch(err => {
+      console.warn(`Firestore write fallback to local cache for "${entity}":`, err);
+      syncMode = 'local-cache';
+      if (!warnedOffline && window.UI) {
+        warnedOffline = true;
+        window.UI.toast(`Saved locally (Firestore unavailable: ${err.message})`, 'warning');
+      }
+    });
+  } catch (err) {
+    console.warn(`Firestore unavailable for "${entity}", saved to local cache:`, err);
+    syncMode = 'local-cache';
+    return Promise.resolve();
+  }
 }
 
 function logActivity(action, detail) {
@@ -160,23 +205,28 @@ async function seedDemoData(force = false) {
   if (!force && hasExistingData) return;
 
   const datasets = buildDemoDatasets();
-  const batch = writeBatch(db);
-
   ENTITIES.forEach(entity => {
     state[entity] = datasets[entity];
-    const ref = doc(db, COLLECTION_NAME, entity);
-    batch.set(ref, {
-      items: datasets[entity],
-      updatedAt: serverTimestamp()
-    });
+    saveToLocalCache(entity, datasets[entity]);
   });
 
   try {
+    const batch = writeBatch(db);
+    ENTITIES.forEach(entity => {
+      const ref = doc(db, COLLECTION_NAME, entity);
+      batch.set(ref, {
+        items: datasets[entity],
+        updatedAt: serverTimestamp()
+      });
+    });
     await batch.commit();
+    syncMode = 'firestore';
   } catch (err) {
-    console.error('Firestore seedDemoData failed:', err);
-    if (window.UI) {
-      window.UI.toast(`Failed to seed Firestore demo data: ${err.message}`, 'error');
+    console.warn('Firestore seedDemoData fell back to local cache:', err);
+    syncMode = 'local-cache';
+    if (!warnedOffline && window.UI) {
+      warnedOffline = true;
+      window.UI.toast('Loaded demo data into local cache (Firestore sync pending)', 'warning');
     }
   }
 }
@@ -184,44 +234,82 @@ async function seedDemoData(force = false) {
 function init() {
   if (initPromise) return initPromise;
 
+  const hasLocalCache = loadFromLocalCache();
+
   initPromise = new Promise(resolve => {
-    const colRef = collection(db, COLLECTION_NAME);
+    let resolved = false;
+    const finishInit = () => {
+      if (!resolved) {
+        resolved = true;
+        isReady = true;
+        resolve();
+      }
+    };
 
-    unsubscribeSnapshot = onSnapshot(
-      colRef,
-      async snapshot => {
-        snapshot.docs.forEach(docSnap => {
-          if (ENTITIES.includes(docSnap.id)) {
-            const data = docSnap.data();
-            state[docSnap.id] = Array.isArray(data?.items) ? data.items : [];
-          }
-        });
+    // Never block app boot if Firestore is slow or unreachable
+    const bootTimeout = setTimeout(async () => {
+      if (!resolved) {
+        syncMode = 'local-cache';
+        if (!hasLocalCache) {
+          await seedDemoData(false);
+        }
+        finishInit();
+      }
+    }, 2500);
 
-        if (!isReady) {
-          if (snapshot.empty) {
+    try {
+      const colRef = collection(db, COLLECTION_NAME);
+
+      unsubscribeSnapshot = onSnapshot(
+        colRef,
+        async snapshot => {
+          clearTimeout(bootTimeout);
+
+          if (!snapshot.empty) {
+            snapshot.docs.forEach(docSnap => {
+              if (ENTITIES.includes(docSnap.id)) {
+                const data = docSnap.data();
+                const items = Array.isArray(data?.items) ? data.items : [];
+                state[docSnap.id] = items;
+                saveToLocalCache(docSnap.id, items);
+              }
+            });
+            syncMode = snapshot.metadata.fromCache ? 'local-cache' : 'firestore';
+          } else if (!hasLocalCache) {
             await seedDemoData(false);
           }
-          isReady = true;
-          resolve();
-          return;
-        }
 
-        notifyListeners({
-          hasPendingWrites: snapshot.metadata.hasPendingWrites,
-          fromCache: snapshot.metadata.fromCache
-        });
-      },
-      err => {
-        console.error('Firestore real-time listener error:', err);
-        if (window.UI) {
-          window.UI.toast(`Firestore sync error: ${err.message}`, 'error');
+          if (!isReady) {
+            finishInit();
+            return;
+          }
+
+          notifyListeners({
+            hasPendingWrites: snapshot.metadata.hasPendingWrites,
+            fromCache: snapshot.metadata.fromCache,
+            syncMode
+          });
+        },
+        async err => {
+          clearTimeout(bootTimeout);
+          console.warn('Firestore real-time listener fallback to local cache:', err);
+          syncMode = 'local-cache';
+          if (!hasLocalCache && !ENTITIES.some(e => state[e].length > 0)) {
+            await seedDemoData(false);
+          }
+          if (!warnedOffline && window.UI) {
+            warnedOffline = true;
+            window.UI.toast('Firestore sync unavailable — using local cache fallback', 'warning');
+          }
+          finishInit();
         }
-        if (!isReady) {
-          isReady = true;
-          resolve();
-        }
-      }
-    );
+      );
+    } catch (err) {
+      clearTimeout(bootTimeout);
+      console.warn('Firestore init failed, using local cache fallback:', err);
+      syncMode = 'local-cache';
+      Promise.resolve(!hasLocalCache ? seedDemoData(false) : null).then(finishInit);
+    }
   });
 
   return initPromise;
@@ -235,7 +323,8 @@ const Store = {
   getAll,
   saveAll,
   logActivity,
-  seedDemoData
+  seedDemoData,
+  getSyncStatus
 };
 
 window.Store = Store;

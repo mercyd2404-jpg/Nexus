@@ -1,5 +1,5 @@
 /**
- * Firebase & Firestore Initialization Module (Firebase JS SDK v13.5.0)
+ * Firebase, Firestore & Auth Initialization Module (Firebase JS SDK v13.5.0)
  */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
 import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-analytics.js";
@@ -13,6 +13,13 @@ import {
   writeBatch,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
@@ -39,15 +46,28 @@ try {
 // Initialize Cloud Firestore
 const db = getFirestore(app);
 
+// Initialize Firebase Authentication safely (never blocks app if Auth is disabled)
+let auth = null;
+try {
+  auth = getAuth(app);
+} catch (err) {
+  console.warn("Firebase Auth unavailable:", err);
+}
+
 export {
   app,
   analytics,
   db,
+  auth,
   collection,
   doc,
   getDocs,
   setDoc,
   onSnapshot,
   writeBatch,
-  serverTimestamp
+  serverTimestamp,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
 };

@@ -74,6 +74,7 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button class="btn btn-outline btn-sm btn-block" id="sidebarAuthBtn" type="button" style="margin-bottom:8px;">Sign In / Switch Account</button>
         <button class="btn btn-outline btn-sm btn-block" id="resetDemoBtn">Reset Demo Data</button>
       </div>
     </aside>
@@ -90,6 +91,7 @@
           </div>
         </div>
         <div class="topbar-right">
+          <button class="auth-pill" id="authStatusBtn" type="button" title="Guest / Demo Scheduler — click to Sign In">Guest • Sign In</button>
           <span class="status-pill" id="engineStatusPill">CSP Engine Ready</span>
           <button class="btn btn-primary btn-sm" id="quickGenerateBtn">+ Generate Timetable</button>
         </div>
@@ -119,6 +121,7 @@
   <!-- Scripts (Firebase ESM + deferred modules) -->
   <script type="module" src="js/firebase.js"></script>
   <script type="module" src="js/store.js"></script>
+  <script type="module" src="js/auth.js"></script>
   <script defer src="js/ui.js"></script>
   <script defer src="js/dashboard.js"></script>
   <script defer src="js/crud.js"></script>

@@ -91,8 +91,27 @@ const App = (() => {
 
     document.getElementById('openSidebarBtn').onclick = () => document.getElementById('sidebar').classList.add('open');
     document.getElementById('closeSidebarBtn').onclick = () => document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('modalCloseBtn').onclick = UI.closeModal;
+    document.getElementById('modalCloseBtn').onclick = () => {
+      if (window.AuthModule) window.AuthModule.markPromptDismissed();
+      UI.closeModal();
+    };
+    document.getElementById('modalBackdrop').onclick = e => {
+      if (e.target && e.target.id === 'modalBackdrop') {
+        if (window.AuthModule) window.AuthModule.markPromptDismissed();
+        UI.closeModal();
+      }
+    };
     document.getElementById('quickGenerateBtn').onclick = () => navigate('generate');
+
+    const openAuthModal = () => {
+      if (window.AuthModule) {
+        window.AuthModule.openModal();
+      }
+    };
+    const authStatusBtn = document.getElementById('authStatusBtn');
+    const sidebarAuthBtn = document.getElementById('sidebarAuthBtn');
+    if (authStatusBtn) authStatusBtn.onclick = openAuthModal;
+    if (sidebarAuthBtn) sidebarAuthBtn.onclick = openAuthModal;
 
     document.getElementById('resetDemoBtn').onclick = () => {
       UI.confirmDialog('Reset Demo Data', 'This will restore all datasets in Firestore to the default demo data and clear generated timetables. Continue?', async () => {
@@ -101,6 +120,10 @@ const App = (() => {
         navigate('dashboard');
       });
     };
+
+    if (window.AuthModule) {
+      await window.AuthModule.init();
+    }
 
     await Store.init();
 
@@ -113,6 +136,10 @@ const App = (() => {
     });
 
     navigate('dashboard');
+
+    if (window.AuthModule && window.AuthModule.shouldShowInitialPrompt()) {
+      window.AuthModule.openModal('signin');
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);
