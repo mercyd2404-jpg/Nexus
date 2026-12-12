@@ -123,10 +123,11 @@ const ExportModule = (() => {
       ? window.Store.DAYS
       : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+    const lunchSlot = (window.Store && window.Store.LUNCH_SLOT) ? window.Store.LUNCH_SLOT : '12:00-13:00';
     const slotSet = new Set(
-      (window.Store && Array.isArray(window.Store.DEFAULT_SLOTS))
-        ? window.Store.DEFAULT_SLOTS
-        : []
+      (window.Store && Array.isArray(window.Store.DISPLAY_SLOTS))
+        ? window.Store.DISPLAY_SLOTS
+        : (window.Store && Array.isArray(window.Store.DEFAULT_SLOTS) ? [...window.Store.DEFAULT_SLOTS, lunchSlot] : [lunchSlot])
     );
     scheduleData.forEach(s => {
       if (s.slot) slotSet.add(s.slot);
@@ -154,7 +155,16 @@ const ExportModule = (() => {
             </tr>
           </thead>
           <tbody>
-            ${slotsOrder.map(timeSlot => `
+            ${slotsOrder.map(timeSlot => {
+              if (timeSlot === lunchSlot) {
+                return `
+                  <tr class="print-lunch-row">
+                    <td class="print-time-col">${UI.escapeHtml(timeSlot)}</td>
+                    <td colspan="${days.length}" class="print-lunch-banner">LUNCH BREAK (12:00 PM – 1:00 PM)</td>
+                  </tr>
+                `;
+              }
+              return `
               <tr>
                 <td class="print-time-col">${UI.escapeHtml(timeSlot)}</td>
                 ${days.map(day => {
@@ -170,7 +180,8 @@ const ExportModule = (() => {
                   </td>`;
                 }).join('')}
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
       </div>
@@ -214,6 +225,9 @@ const ExportModule = (() => {
         const times = parseTimeParts(slot.slot);
         const byDay = DAY_TO_ICS[slot.day];
         if (!times || !byDay) return null;
+        const startMins = times.sh * 60 + times.sm;
+        const endMins = times.eh * 60 + times.em;
+        if (startMins < 13 * 60 && endMins > 12 * 60) return null;
 
         const occDate = getNextOccurrence(slot.day, baseDate);
         const dtStart = formatICSLocalDateTime(occDate, times.sh, times.sm);

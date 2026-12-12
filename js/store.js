@@ -27,7 +27,9 @@ const ENTITIES = [
 ];
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const DEFAULT_SLOTS = ['09:00-10:00', '10:00-11:00', '11:15-12:15', '12:15-13:15', '14:00-15:00', '15:00-16:00'];
+const LUNCH_SLOT = '12:00-13:00';
+const DEFAULT_SLOTS = ['09:00-10:00', '10:00-11:00', '11:00-12:00', '13:00-14:00', '14:00-15:00', '15:00-16:00'];
+const DISPLAY_SLOTS = ['09:00-10:00', '10:00-11:00', '11:00-12:00', LUNCH_SLOT, '13:00-14:00', '14:00-15:00', '15:00-16:00'];
 
 const state = {
   departments: [],
@@ -150,6 +152,17 @@ function buildDemoTimetable(faculty, subjects, batches, rooms) {
       (a.facultyId === facId || a.roomId === roomId || a.batchId === batchId)
     );
 
+  const exceedsSpacing = (day, needed, facId, batchId) => {
+    const check = (field, val) => {
+      const occ = new Set(slots.filter(x => x.day === day && x[field] === val).map(x => x.slot));
+      needed.forEach(s => occ.add(s));
+      const morning = ['09:00-10:00', '10:00-11:00', '11:00-12:00'];
+      const afternoon = ['13:00-14:00', '14:00-15:00', '15:00-16:00'];
+      return morning.every(s => occ.has(s)) || afternoon.every(s => occ.has(s));
+    };
+    return check('batchId', batchId) || check('facultyId', facId);
+  };
+
   batches.forEach(batch => {
     const batchSubjects = subjects.filter(
       s => s.department === batch.department && String(s.semester) === String(batch.semester)
@@ -170,7 +183,7 @@ function buildDemoTimetable(faculty, subjects, batches, rooms) {
       const durationSlots = subj.type === 'Lab' ? 2 : 1;
 
       for (let i = 0; i < sessionsNeeded; i++) {
-        // Order days to spread subjects across the week and balance daily load
+        // Order days to spread subjects across the week and balance daily load (target 3-4 classes/day)
         const orderedDays = [...DAYS]
           .filter(d => (fac.availableDays || DAYS).includes(d))
           .sort((a, b) => {
@@ -183,31 +196,52 @@ function buildDemoTimetable(faculty, subjects, batches, rooms) {
           });
 
         let placed = false;
-        for (const day of orderedDays) {
-          for (let sIdx = 0; sIdx <= DEFAULT_SLOTS.length - durationSlots; sIdx++) {
-            const needed = DEFAULT_SLOTS.slice(sIdx, sIdx + durationSlots);
-            for (const room of validRooms) {
-              if (needed.every(sl => !isBusy(day, sl, fac.id, room.id, batch.id))) {
-                needed.forEach((slotLabel, offset) => {
-                  slots.push({
-                    id: `${batch.id}_${subj.code}_${i + 1}_${offset}`,
-                    day,
-                    slot: slotLabel,
-                    subjectCode: subj.code,
-                    subjectName: subj.name,
-                    type: subj.type,
-                    facultyId: fac.id,
-                    facultyName: fac.name,
-                    facultyEmail: fac.email || '',
-                    batchId: batch.id,
-                    department: batch.department,
-                    roomId: room.id,
-                    roomName: room.name
+        for (const enforceGap of [true, false]) {
+          for (const day of orderedDays) {
+            // Order slot indices to prefer leaving a 1-hour gap from existing classes on that day
+            const candidateIndices = [];
+            for (let sIdx = 0; sIdx <= DEFAULT_SLOTS.length - durationSlots; sIdx++) {
+              candidateIndices.push(sIdx);
+            }
+            candidateIndices.sort((ia, ib) => {
+              const adj = idx => {
+                const prev = DEFAULT_SLOTS[idx - 1];
+                const next = DEFAULT_SLOTS[idx + durationSlots];
+                return slots.some(x => x.batchId === batch.id && x.day === day && (x.slot === prev || x.slot === next)) ? 1 : 0;
+              };
+              return adj(ia) - adj(ib);
+            });
+
+            for (const sIdx of candidateIndices) {
+              const needed = DEFAULT_SLOTS.slice(sIdx, sIdx + durationSlots);
+              // Prevent 2-hour labs from spanning across the 12:00-13:00 Lunch Break
+              if (durationSlots === 2 && needed[0].split('-')[1] !== needed[1].split('-')[0]) continue;
+              if (enforceGap && exceedsSpacing(day, needed, fac.id, batch.id)) continue;
+
+              for (const room of validRooms) {
+                if (needed.every(sl => !isBusy(day, sl, fac.id, room.id, batch.id))) {
+                  needed.forEach((slotLabel, offset) => {
+                    slots.push({
+                      id: `${batch.id}_${subj.code}_${i + 1}_${offset}`,
+                      day,
+                      slot: slotLabel,
+                      subjectCode: subj.code,
+                      subjectName: subj.name,
+                      type: subj.type,
+                      facultyId: fac.id,
+                      facultyName: fac.name,
+                      facultyEmail: fac.email || '',
+                      batchId: batch.id,
+                      department: batch.department,
+                      roomId: room.id,
+                      roomName: room.name
+                    });
                   });
-                });
-                placed = true;
-                break;
+                  placed = true;
+                  break;
+                }
               }
+              if (placed) break;
             }
             if (placed) break;
           }
@@ -242,6 +276,7 @@ function buildDemoDatasets() {
     { id: 'FAC-103', name: 'Dr. Meera Nair', department: 'CSE', specialization: 'Database Management Systems', email: 'meera.nair@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'FAC-104', name: 'Prof. Vikram Deshmukh', department: 'CSE', specialization: 'Operating Systems & Networks', email: 'vikram.deshmukh@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'FAC-105', name: 'Dr. Priya Menon', department: 'CSE', specialization: 'Software Engineering', email: 'priya.menon@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-109', name: 'Prof. Abhishek', department: 'CSE', specialization: 'Cloud & Distributed Systems', email: 'abhishek@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'FAC-106', name: 'Prof. Sneha Iyer', department: 'ECE', specialization: 'Digital Signal Processing', email: 'sneha.iyer@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'FAC-107', name: 'Dr. Vikram Patel', department: 'ME', specialization: 'Thermodynamics', email: 'vikram.patel@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS }
   ];
@@ -252,7 +287,8 @@ function buildDemoDatasets() {
     { code: 'CS303', name: 'Operating Systems & Networks', department: 'CSE', semester: '3', facultyId: 'FAC-104', weeklyHours: 3, type: 'Theory' },
     { code: 'CS304', name: 'Software Engineering', department: 'CSE', semester: '3', facultyId: 'FAC-105', weeklyHours: 2, type: 'Theory' },
     { code: 'CS305', name: 'AI & Machine Learning', department: 'CSE', semester: '3', facultyId: 'FAC-101', weeklyHours: 3, type: 'Theory' },
-    { code: 'CS306L', name: 'Algorithms & DBMS Lab', department: 'CSE', semester: '3', facultyId: 'FAC-102', weeklyHours: 2, type: 'Lab' },
+    { code: 'CS307', name: 'Cloud & Distributed Systems', department: 'CSE', semester: '3', facultyId: 'FAC-109', weeklyHours: 2, type: 'Theory' },
+    { code: 'CS306L', name: 'Algorithms & DBMS Lab', department: 'CSE', semester: '3', facultyId: 'FAC-105', weeklyHours: 2, type: 'Lab' },
     { code: 'EC301', name: 'Digital Signal Processing', department: 'ECE', semester: '3', facultyId: 'FAC-106', weeklyHours: 3, type: 'Theory' },
     { code: 'ME301', name: 'Thermodynamics', department: 'ME', semester: '3', facultyId: 'FAC-107', weeklyHours: 3, type: 'Theory' }
   ];
@@ -437,7 +473,9 @@ function setSelectedDay(dayName, notify = false) {
 
 const Store = {
   DAYS,
+  LUNCH_SLOT,
   DEFAULT_SLOTS,
+  DISPLAY_SLOTS,
   init,
   subscribe,
   getAll,

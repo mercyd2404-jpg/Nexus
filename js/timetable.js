@@ -91,23 +91,35 @@ const TimetableModule = (() => {
                 </tr>
               </thead>
               <tbody>
-                ${Store.DEFAULT_SLOTS.map(timeSlot => `
+                ${(Store.DISPLAY_SLOTS || Store.DEFAULT_SLOTS).map(timeSlot => {
+                  if (timeSlot === (Store.LUNCH_SLOT || '12:00-13:00')) {
+                    return `
+                      <tr class="tt-lunch-row">
+                        <td class="tt-time-col">${timeSlot}</td>
+                        <td colspan="${visibleDays.length}" class="tt-lunch-banner">
+                          🍽️ LUNCH BREAK (12:00 PM – 1:00 PM)
+                        </td>
+                      </tr>
+                    `;
+                  }
+                  return `
                   <tr>
                     <td class="tt-time-col">${timeSlot}</td>
                     ${visibleDays.map(day => {
                       const cellSlots = filteredSlots.filter(s => s.day === day && s.slot === timeSlot);
                       return `<td class="${day === selectedDay ? 'tt-active-day' : ''}">
-                        ${cellSlots.map(cs => `
+                        ${cellSlots.length ? cellSlots.map(cs => `
                           <div class="tt-slot-card ${cs.type === 'Lab' ? 'lab' : ''} ${conflictSlotIds.has(cs.id) ? 'conflict' : ''}" data-slot-id="${UI.escapeHtml(cs.id)}">
                             <div class="tt-slot-title">${UI.escapeHtml(cs.subjectCode)} — ${UI.escapeHtml(cs.subjectName)}</div>
                             <div class="tt-slot-meta">${UI.escapeHtml(cs.facultyName)}</div>
                             <div class="tt-slot-meta">${UI.escapeHtml(cs.roomName)} • ${UI.escapeHtml(cs.batchId)}</div>
                           </div>
-                        `).join('')}
+                        `).join('') : '<div class="tt-free-slot">Free / Self-Study Slot</div>'}
                       </td>`;
                     }).join('')}
                   </tr>
-                `).join('')}
+                `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -201,7 +213,7 @@ const TimetableModule = (() => {
             <div class="form-group">
               <label class="form-label">Time Slot</label>
               <select class="form-control" id="editTime">
-                ${Store.DEFAULT_SLOTS.map(t => `<option value="${t}" ${slot.slot === t ? 'selected' : ''}>${t}</option>`).join('')}
+                ${(Store.DISPLAY_SLOTS || Store.DEFAULT_SLOTS).map(t => `<option value="${t}" ${slot.slot === t ? 'selected' : ''}>${t === (Store.LUNCH_SLOT || '12:00-13:00') ? `${t} (LUNCH BREAK)` : t}</option>`).join('')}
               </select>
             </div>
             <div class="form-group">
@@ -226,6 +238,10 @@ const TimetableModule = (() => {
     document.getElementById('saveSlotEditBtn').onclick = () => {
       const newDay = document.getElementById('editDay').value;
       const newTime = document.getElementById('editTime').value;
+      if (newTime === (Store.LUNCH_SLOT || '12:00-13:00')) {
+        UI.toast('Lunch Break (12:00 PM - 1:00 PM) is reserved and cannot be scheduled.', 'error');
+        return;
+      }
       const newRoomId = document.getElementById('editRoom').value;
       const newFacId = document.getElementById('editFaculty').value;
 

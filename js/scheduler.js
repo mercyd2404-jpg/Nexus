@@ -147,14 +147,15 @@ const SchedulerModule = (() => {
       return;
     }
 
-    const result = solveCSP(tasks, days, slotsList, allFaculty, allRooms);
+    const result = solveCSP(tasks, days, slotsList, allFaculty, allRooms, true);
+    const finalResult = result.success ? result : solveCSP(tasks, days, slotsList, allFaculty, allRooms, false);
 
-    if (!result.success) {
+    if (!finalResult.success) {
       out.innerHTML = `
         <div class="alert alert-danger">
           <strong>Timetable Generation Failed (No Invalid Timetable Saved)</strong><br/>
-          Could not satisfy all hard constraints. Unscheduled task: <strong>${UI.escapeHtml(result.failedTask.subject.name)}</strong> for batch <strong>${UI.escapeHtml(result.failedTask.batch.id)}</strong>.<br/>
-          <em>Reason:</em> ${UI.escapeHtml(result.reason)}
+          Could not satisfy all hard constraints. Unscheduled task: <strong>${UI.escapeHtml(finalResult.failedTask.subject.name)}</strong> for batch <strong>${UI.escapeHtml(finalResult.failedTask.batch.id)}</strong>.<br/>
+          <em>Reason:</em> ${UI.escapeHtml(finalResult.reason)}
         </div>
       `;
       UI.toast('Generation failed: constraints could not be satisfied', 'error');
@@ -167,7 +168,7 @@ const SchedulerModule = (() => {
       department: dept || 'ALL',
       semester: sem || 'ALL',
       createdAt: new Date().toISOString(),
-      slots: result.assignments,
+      slots: finalResult.assignments,
       unscheduled: []
     };
 
@@ -176,13 +177,13 @@ const SchedulerModule = (() => {
     Store.saveAll('timetables', existingTT);
 
     // Run conflict check to ensure 0 conflicts
-    const detected = ConflictsModule.detectConflicts(result.assignments);
+    const detected = ConflictsModule.detectConflicts(finalResult.assignments);
     Store.saveAll('conflicts', detected);
-    Store.logActivity('Generated Timetable', `Scheduled ${result.assignments.length} classes (${detected.length} conflicts)`);
+    Store.logActivity('Generated Timetable', `Scheduled ${finalResult.assignments.length} classes (${detected.length} conflicts)`);
 
     out.innerHTML = `
       <div class="alert alert-success">
-        <strong>Timetable Generated &amp; Validated!</strong> Scheduled <strong>${result.assignments.length}</strong> class slots across ${allBatches.length} batch(es) with <strong>0</strong> hard-constraint violations.
+        <strong>Timetable Generated &amp; Validated!</strong> Scheduled <strong>${finalResult.assignments.length}</strong> class slots across ${allBatches.length} batch(es) with <strong>0</strong> hard-constraint violations.
         <div style="margin-top:10px;">
           <button class="btn btn-primary btn-sm" onclick="App.navigate('timetable')">📅 Open Interactive Timetable</button>
         </div>
@@ -193,12 +194,29 @@ const SchedulerModule = (() => {
 
   /**
    * CSP + Backtracking + Minimum Remaining Values (MRV)
+   * Enforces max 2 consecutive classes per half-day (morning/afternoon) when enforceSpacing is true.
    */
-  function solveCSP(tasks, days, slotsList, allFaculty, allRooms) {
+  function solveCSP(tasks, days, slotsList, allFaculty, allRooms, enforceSpacing = true) {
     const assignments = [];
     const unassigned = [...tasks];
     let steps = 0;
     const MAX_STEPS = 25000;
+
+    function exceedsMaxConsecutive(day, neededSlots, facId, batchId) {
+      const checkEntity = (keyField, keyVal) => {
+        const occupied = new Set(
+          assignments.filter(a => a.day === day && a[keyField] === keyVal).map(a => a.slot)
+        );
+        neededSlots.forEach(s => occupied.add(s));
+        // Morning block (09:00-12:00) and Afternoon block (13:00-16:00) — max 2 consecutive in each block
+        const morning = ['09:00-10:00', '10:00-11:00', '11:00-12:00'];
+        const afternoon = ['13:00-14:00', '14:00-15:00', '15:00-16:00'];
+        if (morning.every(s => occupied.has(s))) return true;
+        if (afternoon.every(s => occupied.has(s))) return true;
+        return false;
+      };
+      return checkEntity('batchId', batchId) || checkEntity('facultyId', facId);
+    }
 
     function getDomain(task) {
       const fac = allFaculty.find(f => f.id === task.subject.facultyId);
@@ -209,11 +227,22 @@ const SchedulerModule = (() => {
         r.capacity >= task.batch.studentCount
       );
 
+      const isLunchOverlap = sl => {
+        if (sl === (Store.LUNCH_SLOT || '12:00-13:00')) return true;
+        const [a, b] = String(sl || '').split('-');
+        if (!a || !b) return false;
+        const toM = t => { const [h, m] = t.trim().split(':').map(Number); return h * 60 + m; };
+        const s = toM(a), e = toM(b);
+        return s < 13 * 60 && e > 12 * 60;
+      };
+
       const domain = [];
       for (const day of days) {
         if (!(fac.availableDays || []).includes(day)) continue;
         for (let sIdx = 0; sIdx <= slotsList.length - task.durationSlots; sIdx++) {
           const neededSlots = slotsList.slice(sIdx, sIdx + task.durationSlots);
+          if (neededSlots.some(isLunchOverlap)) continue;
+          if (task.durationSlots === 2 && neededSlots[0].split('-')[1] !== neededSlots[1].split('-')[0]) continue;
           if (!neededSlots.every(sl => (fac.availableSlots || []).includes(sl))) continue;
 
           for (const room of validRooms) {
@@ -227,6 +256,9 @@ const SchedulerModule = (() => {
               (a.facultyId === fac.id || a.roomId === room.id || a.batchId === task.batch.id)
             );
             if (!conflict) {
+              if (enforceSpacing && exceedsMaxConsecutive(day, neededSlots, fac.id, task.batch.id)) {
+                continue;
+              }
               domain.push({ day, sIdx, neededSlots, room, fac });
             }
           }
@@ -287,6 +319,18 @@ const SchedulerModule = (() => {
           x => x.batchId === task.batch.id && x.day === b.day
         ).length;
         if (aBatchDayCount !== bBatchDayCount) return aBatchDayCount - bBatchDayCount;
+
+        // Prefer leaving a 1-hour gap rather than packing adjacent slots when possible
+        const hasAdjacent = (day, sIdx) => {
+          const prevSlot = slotsList[sIdx - 1];
+          const nextSlot = slotsList[sIdx + 1];
+          return assignments.some(
+            x => x.batchId === task.batch.id && x.day === day && (x.slot === prevSlot || x.slot === nextSlot)
+          ) ? 1 : 0;
+        };
+        const aAdj = hasAdjacent(a.day, a.sIdx);
+        const bAdj = hasAdjacent(b.day, b.sIdx);
+        if (aAdj !== bAdj) return aAdj - bAdj;
 
         return a.sIdx - b.sIdx;
       });

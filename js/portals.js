@@ -47,23 +47,35 @@ const PortalModule = (() => {
             </tr>
           </thead>
           <tbody>
-            ${Store.DEFAULT_SLOTS.map(timeSlot => `
+            ${(Store.DISPLAY_SLOTS || Store.DEFAULT_SLOTS).map(timeSlot => {
+              if (timeSlot === (Store.LUNCH_SLOT || '12:00-13:00')) {
+                return `
+                  <tr class="tt-lunch-row">
+                    <td class="tt-time-col">${timeSlot}</td>
+                    <td colspan="${Store.DAYS.length}" class="tt-lunch-banner">
+                      🍽️ LUNCH BREAK (12:00 PM – 1:00 PM)
+                    </td>
+                  </tr>
+                `;
+              }
+              return `
               <tr>
                 <td class="tt-time-col">${timeSlot}</td>
                 ${Store.DAYS.map(day => {
                   const cellSlots = slots.filter(s => s.day === day && s.slot === timeSlot);
                   return `<td>
-                    ${cellSlots.map(cs => `
+                    ${cellSlots.length ? cellSlots.map(cs => `
                       <div class="tt-slot-card ${cs.type === 'Lab' ? 'lab' : ''}" data-portal-slot-id="${UI.escapeHtml(cs.id)}">
                         <div class="tt-slot-title">${UI.escapeHtml(cs.subjectCode)} — ${UI.escapeHtml(cs.subjectName)}</div>
                         <div class="tt-slot-meta">${UI.escapeHtml(cs.facultyName)}</div>
                         <div class="tt-slot-meta">${UI.escapeHtml(cs.roomName)} • ${UI.escapeHtml(cs.batchId)}</div>
                       </div>
-                    `).join('')}
+                    `).join('') : '<div class="tt-free-slot">Free / Self-Study Slot</div>'}
                   </td>`;
                 }).join('')}
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
       </div>

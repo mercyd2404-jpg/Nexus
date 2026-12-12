@@ -439,17 +439,31 @@ const FreeTimeFinder = (() => {
     };
 
     parsedSlots.forEach(slotMeta => {
-      // Insert explicit Lunch Break marker in demo mode (12:00 PM – 1:00 PM) without counting as free study time
-      if (demo && !lunchInserted && slotMeta.startMin >= demo.lunchBreak.endMin) {
+      // Always insert explicit Lunch Break (12:00 PM – 1:00 PM) and never count it as free study time
+      if (!lunchInserted && slotMeta.startMin >= 13 * 60) {
         flushPendingFree();
         lunchInserted = true;
         timeline.push({
           kind: 'break',
-          title: demo.lunchBreak.title,
-          startLabel: formatTime12(demo.lunchBreak.startMin),
-          endLabel: formatTime12(demo.lunchBreak.endMin),
-          durationMins: demo.lunchBreak.endMin - demo.lunchBreak.startMin
+          title: 'Lunch Break',
+          startLabel: formatTime12(12 * 60),
+          endLabel: formatTime12(13 * 60),
+          durationMins: 60
         });
+      }
+      if (slotMeta.startMin >= 12 * 60 && slotMeta.endMin <= 13 * 60) {
+        flushPendingFree();
+        if (!lunchInserted) {
+          lunchInserted = true;
+          timeline.push({
+            kind: 'break',
+            title: 'Lunch Break',
+            startLabel: formatTime12(12 * 60),
+            endLabel: formatTime12(13 * 60),
+            durationMins: 60
+          });
+        }
+        return;
       }
 
       const matching = daySlots.filter(s => s.slot === slotMeta.label);
