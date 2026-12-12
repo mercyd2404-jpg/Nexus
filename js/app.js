@@ -17,19 +17,35 @@ const App = (() => {
     'conflict-resolution': ['Conflict Resolution', 'Automatic validated conflict recovery engine']
   };
 
+  const REALTIME_PAGES = new Set([
+    'dashboard',
+    'departments',
+    'faculty',
+    'subjects',
+    'batches',
+    'rooms',
+    'timetable',
+    'conflict-detection',
+    'conflict-explanation',
+    'conflict-resolution'
+  ]);
+
+  let currentPage = 'dashboard';
+
   function navigate(page) {
+    currentPage = page || 'dashboard';
     const main = document.getElementById('mainContent');
-    const [title, sub] = PAGE_META[page] || ['Dashboard', ''];
+    const [title, sub] = PAGE_META[currentPage] || ['Dashboard', ''];
     document.getElementById('pageTitle').textContent = title;
     document.getElementById('pageSubtitle').textContent = sub;
 
     document.querySelectorAll('.nav-item').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.page === page);
+      btn.classList.toggle('active', btn.dataset.page === currentPage);
     });
 
     document.getElementById('sidebar').classList.remove('open');
 
-    switch (page) {
+    switch (currentPage) {
       case 'dashboard': DashboardModule.render(main); break;
       case 'departments': CrudModule.render(main, 'departments'); break;
       case 'faculty': CrudModule.render(main, 'faculty'); break;
@@ -63,8 +79,11 @@ const App = (() => {
     }
   }
 
-  function init() {
-    Store.seedDemoData(false);
+  async function init() {
+    const main = document.getElementById('mainContent');
+    const pill = document.getElementById('engineStatusPill');
+    pill.textContent = 'Connecting to Firestore...';
+    main.innerHTML = '<div class="card"><div class="card-body"><p style="color:var(--text-muted);">Syncing timetable data with Firebase Firestore...</p></div></div>';
 
     document.querySelectorAll('.nav-item').forEach(btn => {
       btn.onclick = () => navigate(btn.dataset.page);
@@ -76,12 +95,22 @@ const App = (() => {
     document.getElementById('quickGenerateBtn').onclick = () => navigate('generate');
 
     document.getElementById('resetDemoBtn').onclick = () => {
-      UI.confirmDialog('Reset Demo Data', 'This will restore all datasets to the default demo data and clear generated timetables. Continue?', () => {
-        Store.seedDemoData(true);
-        UI.toast('Demo data restored', 'success');
+      UI.confirmDialog('Reset Demo Data', 'This will restore all datasets in Firestore to the default demo data and clear generated timetables. Continue?', async () => {
+        await Store.seedDemoData(true);
+        UI.toast('Demo data restored in Firestore', 'success');
         navigate('dashboard');
       });
     };
+
+    await Store.init();
+
+    Store.subscribe(meta => {
+      updateConflictBadge();
+      const modalOpen = document.getElementById('modalBackdrop').classList.contains('open');
+      if (!meta.hasPendingWrites && !modalOpen && REALTIME_PAGES.has(currentPage)) {
+        navigate(currentPage);
+      }
+    });
 
     navigate('dashboard');
   }

@@ -95,7 +95,7 @@ const DashboardModule = (() => {
               </span>
             </p>
             <p style="color:var(--text-muted);font-size:13px;">
-              All metrics are dynamically computed from localStorage datasets.
+              All metrics are dynamically synced with Cloud Firestore in real time.
             </p>
           </div>
         </div>
