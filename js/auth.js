@@ -1,30 +1,62 @@
 /**
- * Non-Blocking Authentication & Session Module (Firebase Auth + Guest/Demo Mode)
- * Never locks the user out of the workspace, even if Auth is disabled or offline.
+ * Role-Based Authentication & Session Module (Student, Faculty, Admin + Demo Guest)
+ * Persists session via Firebase onAuthStateChanged + Firestore users/{uid} profile.
  */
 import {
   auth,
+  db,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged
 } from './firebase.js';
 
+const ADMIN_ACCESS_CODE = 'NEXUSADMIN';
 const GUEST_MODE_KEY = 'nexus_sched_guest_mode';
 const AUTH_DISMISSED_KEY = 'nexus_sched_auth_dismissed';
+const PROFILE_CACHE_PREFIX = 'nexus_sched_profile_';
+
+const ROLE_LABELS = {
+  admin: 'Admin',
+  faculty: 'Faculty',
+  student: 'Student',
+  guest: 'Demo Guest'
+};
 
 let currentUser = null;
+let currentProfile = null;
 let authReady = false;
 let authUnavailableReason = '';
 let unsubscribeAuth = null;
 const authListeners = new Set();
 
+function getRole() {
+  return currentProfile?.role || 'guest';
+}
+
+function getProfile() {
+  return currentProfile;
+}
+
+function getCurrentUser() {
+  return currentUser;
+}
+
 function isGuestMode() {
-  return !currentUser;
+  return !currentUser || !currentProfile;
+}
+
+function isReadOnly() {
+  const role = getRole();
+  return role === 'student' || role === 'faculty' || role === 'guest';
 }
 
 function shouldShowInitialPrompt() {
-  if (currentUser) return false;
+  if (currentUser && currentProfile) return false;
   try {
     return sessionStorage.getItem(AUTH_DISMISSED_KEY) !== '1';
   } catch (_) {
@@ -38,10 +70,6 @@ function markPromptDismissed() {
   } catch (_) {}
 }
 
-function getCurrentUser() {
-  return currentUser;
-}
-
 function subscribe(callback) {
   authListeners.add(callback);
   return () => authListeners.delete(callback);
@@ -51,11 +79,47 @@ function notifyAuthListeners() {
   updateAuthUI();
   authListeners.forEach(cb => {
     try {
-      cb({ user: currentUser, isGuest: isGuestMode(), authUnavailableReason });
+      cb({
+        user: currentUser,
+        profile: currentProfile,
+        role: getRole(),
+        isGuest: isGuestMode(),
+        authUnavailableReason
+      });
     } catch (err) {
       console.error('Auth listener error:', err);
     }
   });
+}
+
+function cacheProfileLocally(uid, profile) {
+  try {
+    localStorage.setItem(PROFILE_CACHE_PREFIX + uid, JSON.stringify(profile));
+  } catch (_) {}
+}
+
+function loadCachedProfile(uid) {
+  try {
+    const raw = localStorage.getItem(PROFILE_CACHE_PREFIX + uid);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function fetchUserProfile(uid) {
+  if (!uid) return null;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (snap.exists()) {
+      const data = snap.data();
+      cacheProfileLocally(uid, data);
+      return data;
+    }
+  } catch (err) {
+    console.warn('Firestore profile fetch failed, checking local cache:', err);
+  }
+  return loadCachedProfile(uid);
 }
 
 function mapAuthError(err) {
@@ -63,23 +127,23 @@ function mapAuthError(err) {
   switch (code) {
     case 'auth/operation-not-allowed':
     case 'auth/configuration-not-found':
-      return 'Email/Password sign-in is not yet enabled in Firebase Console. You can continue as Guest / Demo Scheduler with full access.';
+      return 'Email/Password sign-in is not yet enabled in Firebase Console. You can use Demo / Guest Mode in the meantime.';
     case 'auth/network-request-failed':
-      return 'Network unavailable for authentication. You can continue as Guest / Demo Scheduler.';
+      return 'Network unavailable for authentication. Please check your connection or use Demo / Guest Mode.';
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Invalid email or password. Please try again or continue as Guest.';
+      return 'Invalid email or password. Please verify your credentials and try again.';
     case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Try signing in instead.';
+      return 'An account with this email already exists. Please switch to Sign In.';
     case 'auth/weak-password':
       return 'Password should be at least 6 characters long.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/too-many-requests':
-      return 'Too many attempts. Please wait a moment or continue as Guest.';
+      return 'Too many attempts. Please wait a moment and try again.';
     default:
-      return err?.message || 'Authentication unavailable. Continuing in Guest mode.';
+      return err?.message || 'Authentication failed. Please try again.';
   }
 }
 
@@ -105,17 +169,25 @@ function init() {
       }
     };
 
-    // Never block app boot waiting on Auth network checks
-    const fallbackTimer = setTimeout(finish, 1200);
+    const fallbackTimer = setTimeout(finish, 2000);
 
     try {
       unsubscribeAuth = onAuthStateChanged(
         auth,
-        user => {
+        async user => {
           clearTimeout(fallbackTimer);
-          currentUser = user || null;
-          if (currentUser) {
-            try { localStorage.removeItem(GUEST_MODE_KEY); } catch (_) {}
+          if (user) {
+            currentUser = user;
+            const profile = await fetchUserProfile(user.uid);
+            if (profile) {
+              currentProfile = profile;
+              try { localStorage.removeItem(GUEST_MODE_KEY); } catch (_) {}
+            } else {
+              currentProfile = null;
+            }
+          } else {
+            currentUser = null;
+            currentProfile = null;
           }
           notifyAuthListeners();
           finish();
@@ -125,6 +197,7 @@ function init() {
           console.warn('onAuthStateChanged error (non-blocking):', err);
           authUnavailableReason = mapAuthError(err);
           currentUser = null;
+          currentProfile = null;
           notifyAuthListeners();
           finish();
         }
@@ -139,62 +212,139 @@ function init() {
 }
 
 function updateAuthUI() {
-  const pillBtn = document.getElementById('authStatusBtn');
-  const sidebarBtn = document.getElementById('sidebarAuthBtn');
+  const role = getRole();
+  const roleLabel = ROLE_LABELS[role] || 'Demo Guest';
+  const displayName = currentProfile?.name || currentUser?.email || 'Guest User';
 
-  if (currentUser) {
-    const label = currentUser.email || 'Signed In';
-    if (pillBtn) {
-      pillBtn.textContent = label;
-      pillBtn.title = `Signed in as ${label} — click to manage account`;
-      pillBtn.classList.add('signed-in');
-    }
-    if (sidebarBtn) {
-      sidebarBtn.textContent = `Account: ${label.split('@')[0]}`;
-    }
-  } else {
-    if (pillBtn) {
-      pillBtn.textContent = 'Guest • Sign In';
-      pillBtn.title = 'Running as Guest / Demo Scheduler — click to Sign In or Register';
-      pillBtn.classList.remove('signed-in');
-    }
-    if (sidebarBtn) {
-      sidebarBtn.textContent = 'Sign In / Switch Account';
-    }
+  const topNameEl = document.getElementById('authUserName');
+  const topBadgeEl = document.getElementById('authRoleBadge');
+  const topSignInBtn = document.getElementById('authStatusBtn');
+  const topSignOutBtn = document.getElementById('authSignOutTopBtn');
+
+  if (topNameEl) topNameEl.textContent = currentProfile ? displayName : 'Guest';
+  if (topBadgeEl) {
+    topBadgeEl.textContent = roleLabel;
+    topBadgeEl.className = `role-badge role-${role}`;
+  }
+  if (topSignInBtn) {
+    topSignInBtn.textContent = currentProfile ? 'Switch Portal' : 'Sign In';
+    topSignInBtn.style.display = currentProfile ? 'none' : 'inline-flex';
+  }
+  if (topSignOutBtn) {
+    topSignOutBtn.style.display = currentProfile ? 'inline-flex' : 'none';
+  }
+
+  const sideNameEl = document.getElementById('sidebarUserName');
+  const sideBadgeEl = document.getElementById('sidebarRoleBadge');
+  const sideAuthBtn = document.getElementById('sidebarAuthBtn');
+  const sideSignOutBtn = document.getElementById('sidebarSignOutBtn');
+
+  if (sideNameEl) sideNameEl.textContent = currentProfile ? displayName : 'Demo Guest';
+  if (sideBadgeEl) {
+    sideBadgeEl.textContent = roleLabel;
+    sideBadgeEl.className = `role-badge role-${role}`;
+  }
+  if (sideAuthBtn) {
+    sideAuthBtn.textContent = currentProfile ? 'Switch Account' : 'Sign In / Register';
+  }
+  if (sideSignOutBtn) {
+    sideSignOutBtn.style.display = currentProfile ? 'block' : 'none';
   }
 }
 
-async function signIn(email, password) {
+async function signInWithRole({ email, password, expectedRole }) {
   if (!auth) {
-    throw new Error('Firebase Auth is unavailable. You can continue as Guest / Demo Scheduler.');
+    throw new Error('Firebase Auth is unavailable. Please use Demo / Guest Mode.');
   }
   try {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+    const profile = await fetchUserProfile(cred.user.uid);
+
+    if (!profile || !profile.role) {
+      await signOut(auth);
+      throw new Error('Account profile not found in Firestore. Please register a new account for this portal.');
+    }
+
+    if (profile.role !== expectedRole) {
+      await signOut(auth);
+      const actualLabel = ROLE_LABELS[profile.role] || profile.role;
+      throw new Error(`This account is registered as a ${actualLabel}. Please use the ${actualLabel} login tab.`);
+    }
+
     currentUser = cred.user;
+    currentProfile = profile;
     try { localStorage.removeItem(GUEST_MODE_KEY); } catch (_) {}
+    markPromptDismissed();
     notifyAuthListeners();
-    return cred.user;
+    return profile;
   } catch (err) {
+    if (err.message && (err.message.includes('registered as a') || err.message.includes('profile not found'))) {
+      throw err;
+    }
     throw new Error(mapAuthError(err));
   }
 }
 
-async function register(email, password) {
+async function registerWithRole({ name, email, password, role, batch, facultyId, facultyName, department, adminCode }) {
   if (!auth) {
-    throw new Error('Firebase Auth is unavailable. You can continue as Guest / Demo Scheduler.');
+    throw new Error('Firebase Auth is unavailable. Please use Demo / Guest Mode.');
   }
+
+  const cleanName = (name || '').trim();
+  if (!cleanName) {
+    throw new Error('Please enter your Full Name.');
+  }
+
+  if (role === 'student' && !(batch || '').trim()) {
+    throw new Error('Please select or enter your Student Batch.');
+  }
+
+  if (role === 'faculty' && !(facultyName || '').trim()) {
+    throw new Error('Please select or enter your Faculty Name.');
+  }
+
+  if (role === 'admin') {
+    if ((adminCode || '').trim() !== ADMIN_ACCESS_CODE) {
+      throw new Error('Invalid Admin Access Code. Please enter the authorized admin code.');
+    }
+  }
+
   try {
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    const profile = {
+      uid: cred.user.uid,
+      name: cleanName,
+      email: email.trim(),
+      role,
+      batch: role === 'student' ? (batch || '').trim() : '',
+      facultyId: role === 'faculty' ? (facultyId || '').trim() : '',
+      facultyName: role === 'faculty' ? (facultyName || cleanName).trim() : '',
+      department: role === 'faculty' ? (department || '').trim() : '',
+      createdAt: new Date().toISOString()
+    };
+
+    cacheProfileLocally(cred.user.uid, profile);
+    try {
+      await setDoc(doc(db, 'users', cred.user.uid), {
+        ...profile,
+        createdAt: serverTimestamp()
+      });
+    } catch (fsErr) {
+      console.warn('Firestore users/{uid} write failed, saved locally:', fsErr);
+    }
+
     currentUser = cred.user;
+    currentProfile = profile;
     try { localStorage.removeItem(GUEST_MODE_KEY); } catch (_) {}
+    markPromptDismissed();
     notifyAuthListeners();
-    return cred.user;
+    return profile;
   } catch (err) {
     throw new Error(mapAuthError(err));
   }
 }
 
-async function signOutUser() {
+async function signOutUser(showToast = true) {
   if (auth && currentUser) {
     try {
       await signOut(auth);
@@ -203,7 +353,11 @@ async function signOutUser() {
     }
   }
   currentUser = null;
-  continueAsGuest(false);
+  currentProfile = null;
+  notifyAuthListeners();
+  if (window.UI && showToast) {
+    window.UI.toast('Signed out successfully', 'success');
+  }
 }
 
 function continueAsGuest(showToast = true) {
@@ -215,98 +369,186 @@ function continueAsGuest(showToast = true) {
   if (window.UI) {
     window.UI.closeModal();
     if (showToast) {
-      window.UI.toast('Entered as Guest / Demo Scheduler', 'success');
+      window.UI.toast('Entered Demo / Guest Mode (Read-Only)', 'success');
     }
   }
 }
 
-function openModal(initialMode = 'signin') {
+function openModal(initialRole = 'student', initialMode = 'signin') {
   if (!window.UI) return;
 
-  if (currentUser) {
-    const email = window.UI.escapeHtml(currentUser.email || 'Authenticated User');
-    const uid = window.UI.escapeHtml(currentUser.uid || '');
-    window.UI.openModal(
-      'Account & Session',
-      `
-        <div class="auth-account-card">
-          <div class="auth-avatar">${email.charAt(0).toUpperCase()}</div>
-          <div>
-            <div style="font-weight:700;font-size:15px;">${email}</div>
-            <div style="font-size:12px;color:var(--text-muted);">Firebase UID: ${uid}</div>
-            <span class="badge badge-success" style="margin-top:6px;">Signed In • Firestore Sync Active</span>
-          </div>
-        </div>
-        <p style="font-size:13px;color:var(--text-muted);margin-top:14px;">
-          You can continue working or switch to Guest / Demo Scheduler mode at any time without losing workspace access.
-        </p>
-      `,
-      `
-        <button type="button" class="btn btn-outline" id="authSignOutBtn">Sign Out (Use Guest Mode)</button>
-        <button type="button" class="btn btn-primary" id="authDoneBtn">Continue to App</button>
-      `
-    );
-
-    document.getElementById('authDoneBtn').onclick = () => window.UI.closeModal();
-    document.getElementById('authSignOutBtn').onclick = async () => {
-      await signOutUser();
-      window.UI.toast('Switched to Guest / Demo Scheduler mode', 'success');
-    };
-    return;
-  }
-
+  let selectedRole = ['student', 'faculty', 'admin'].includes(initialRole) ? initialRole : 'student';
   let mode = initialMode === 'signup' ? 'signup' : 'signin';
 
-  function renderAuthForm() {
+  function renderRoleFields() {
+    if (mode !== 'signup') return '';
+
+    const batches = window.Store ? window.Store.getAll('batches') : [];
+    const facultyList = window.Store ? window.Store.getAll('faculty') : [];
+    const departments = window.Store ? window.Store.getAll('departments') : [];
+
+    if (selectedRole === 'student') {
+      return `
+        <div class="form-group">
+          <label class="form-label" for="authBatchSelect">Student Batch</label>
+          ${batches.length ? `
+            <select id="authBatchSelect" class="form-control">
+              ${batches.map(b => `<option value="${window.UI.escapeHtml(b.id)}">${window.UI.escapeHtml(b.id)} (${window.UI.escapeHtml(b.department)} Sem ${window.UI.escapeHtml(b.semester)}-${window.UI.escapeHtml(b.section)})</option>`).join('')}
+              <option value="__custom__">Other (Enter manually)</option>
+            </select>
+            <input type="text" id="authBatchCustom" class="form-control" placeholder="e.g. BAT-CSE3A" style="display:none;margin-top:8px;" />
+          ` : `
+            <input type="text" id="authBatchCustom" class="form-control" placeholder="e.g. BAT-CSE3A" required />
+          `}
+        </div>
+      `;
+    }
+
+    if (selectedRole === 'faculty') {
+      return `
+        <div class="form-group">
+          <label class="form-label" for="authFacultySelect">Faculty Profile</label>
+          ${facultyList.length ? `
+            <select id="authFacultySelect" class="form-control">
+              <option value="">-- Select Faculty or Enter Below --</option>
+              ${facultyList.map(f => `<option value="${window.UI.escapeHtml(f.id)}" data-name="${window.UI.escapeHtml(f.name)}" data-dept="${window.UI.escapeHtml(f.department)}">${window.UI.escapeHtml(f.id)} — ${window.UI.escapeHtml(f.name)} (${window.UI.escapeHtml(f.department)})</option>`).join('')}
+            </select>
+          ` : ''}
+        </div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label class="form-label" for="authFacultyName">Faculty Name</label>
+            <input type="text" id="authFacultyName" class="form-control" placeholder="Dr. Aarav Sharma" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="authFacultyId">Faculty ID (Optional)</label>
+            <input type="text" id="authFacultyId" class="form-control" placeholder="FAC-101" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="authDepartment">Department</label>
+          ${departments.length ? `
+            <select id="authDepartment" class="form-control">
+              ${departments.map(d => `<option value="${window.UI.escapeHtml(d.code)}">${window.UI.escapeHtml(d.code)} — ${window.UI.escapeHtml(d.name)}</option>`).join('')}
+            </select>
+          ` : `
+            <input type="text" id="authDepartment" class="form-control" placeholder="e.g. CSE" required />
+          `}
+        </div>
+      `;
+    }
+
+    if (selectedRole === 'admin') {
+      return `
+        <div class="form-group">
+          <label class="form-label" for="authAdminCode">Admin Access Code</label>
+          <input type="password" id="authAdminCode" class="form-control" placeholder="Enter admin access code (e.g. NEXUSADMIN)" required />
+        </div>
+      `;
+    }
+
+    return '';
+  }
+
+  function renderModal() {
     const isSignUp = mode === 'signup';
     const infoBanner = authUnavailableReason
-      ? `<div class="alert alert-warning" style="margin-bottom:14px;">${window.UI.escapeHtml(authUnavailableReason)}</div>`
+      ? `<div class="alert alert-warning" style="margin-bottom:12px;">${window.UI.escapeHtml(authUnavailableReason)}</div>`
       : '';
 
     window.UI.openModal(
-      isSignUp ? 'Create NexusSched Account' : 'Sign In to NexusSched',
+      `${ROLE_LABELS[selectedRole]} Portal — ${isSignUp ? 'Register' : 'Sign In'}`,
       `
+        <div class="portal-tabs" role="tablist">
+          <button type="button" class="portal-tab ${selectedRole === 'student' ? 'active' : ''}" data-role="student">🎓 Student</button>
+          <button type="button" class="portal-tab ${selectedRole === 'faculty' ? 'active' : ''}" data-role="faculty">👩‍🏫 Faculty</button>
+          <button type="button" class="portal-tab ${selectedRole === 'admin' ? 'active' : ''}" data-role="admin">🛡️ Admin</button>
+        </div>
+
         <div class="auth-tabs">
           <button type="button" class="auth-tab ${!isSignUp ? 'active' : ''}" id="authTabSignIn">Sign In</button>
           <button type="button" class="auth-tab ${isSignUp ? 'active' : ''}" id="authTabSignUp">Sign Up / Register</button>
         </div>
 
         ${infoBanner}
-        <div id="authModalAlert" class="alert alert-danger" style="display:none;margin-bottom:14px;"></div>
+        <div id="authModalAlert" class="alert alert-danger" style="display:none;margin-bottom:12px;"></div>
 
         <form id="authForm">
+          ${isSignUp ? `
+            <div class="form-group">
+              <label class="form-label" for="authName">Full Name</label>
+              <input type="text" id="authName" class="form-control" placeholder="Enter your full name" required autocomplete="name" />
+            </div>
+          ` : ''}
+
           <div class="form-group">
             <label class="form-label" for="authEmail">Email Address</label>
-            <input type="email" id="authEmail" class="form-control" placeholder="scheduler@university.edu" required autocomplete="email" />
+            <input type="email" id="authEmail" class="form-control" placeholder="${selectedRole}@university.edu" required autocomplete="email" />
           </div>
+
           <div class="form-group">
             <label class="form-label" for="authPassword">Password</label>
             <input type="password" id="authPassword" class="form-control" placeholder="Minimum 6 characters" required autocomplete="${isSignUp ? 'new-password' : 'current-password'}" />
           </div>
+
+          ${renderRoleFields()}
+
           <button type="submit" class="btn btn-primary btn-block" id="authSubmitBtn">
-            ${isSignUp ? 'Create Account &amp; Sign In' : 'Sign In with Email'}
+            ${isSignUp ? `Register as ${ROLE_LABELS[selectedRole]}` : `Sign In to ${ROLE_LABELS[selectedRole]} Portal`}
           </button>
         </form>
 
-        <div class="auth-divider"><span>or enter immediately without an account</span></div>
+        <div class="auth-divider"><span>or quick preview without signing in</span></div>
 
-        <button type="button" class="btn btn-success btn-block" id="authGuestBtn">
-          Continue as Guest / Demo Scheduler
+        <button type="button" class="btn btn-outline btn-block" id="authGuestBtn">
+          Continue as Demo / Guest (Read-Only)
         </button>
       `,
       `
-        <button type="button" class="btn btn-outline btn-sm" id="authSkipBtn">Skip / Open App</button>
+        <button type="button" class="btn btn-outline btn-sm" id="authSkipBtn">Skip / Open Demo</button>
       `
     );
 
+    document.querySelectorAll('.portal-tab').forEach(btn => {
+      btn.onclick = () => {
+        selectedRole = btn.dataset.role;
+        renderModal();
+      };
+    });
+
     document.getElementById('authTabSignIn').onclick = () => {
       mode = 'signin';
-      renderAuthForm();
+      renderModal();
     };
     document.getElementById('authTabSignUp').onclick = () => {
       mode = 'signup';
-      renderAuthForm();
+      renderModal();
     };
+
+    const batchSelect = document.getElementById('authBatchSelect');
+    const batchCustom = document.getElementById('authBatchCustom');
+    if (batchSelect && batchCustom) {
+      batchSelect.onchange = () => {
+        batchCustom.style.display = batchSelect.value === '__custom__' ? 'block' : 'none';
+      };
+    }
+
+    const facultySelect = document.getElementById('authFacultySelect');
+    if (facultySelect) {
+      facultySelect.onchange = () => {
+        const opt = facultySelect.options[facultySelect.selectedIndex];
+        if (!opt || !opt.value) return;
+        const facIdEl = document.getElementById('authFacultyId');
+        const facNameEl = document.getElementById('authFacultyName');
+        const deptEl = document.getElementById('authDepartment');
+        const nameEl = document.getElementById('authName');
+        if (facIdEl) facIdEl.value = opt.value;
+        if (facNameEl) facNameEl.value = opt.dataset.name || '';
+        if (deptEl && opt.dataset.dept) deptEl.value = opt.dataset.dept;
+        if (nameEl && !nameEl.value) nameEl.value = opt.dataset.name || '';
+      };
+    }
+
     document.getElementById('authGuestBtn').onclick = () => continueAsGuest(true);
     document.getElementById('authSkipBtn').onclick = () => continueAsGuest(false);
 
@@ -320,33 +562,67 @@ function openModal(initialMode = 'signin') {
 
       alertEl.style.display = 'none';
       submitBtn.disabled = true;
-      submitBtn.textContent = isSignUp ? 'Creating Account...' : 'Signing In...';
+      submitBtn.textContent = isSignUp ? 'Creating Account...' : 'Verifying Portal Access...';
 
       try {
-        const user = isSignUp ? await register(email, password) : await signIn(email, password);
+        let profile;
+        if (isSignUp) {
+          const name = document.getElementById('authName').value;
+          const batch = batchSelect
+            ? (batchSelect.value === '__custom__' ? batchCustom.value : batchSelect.value)
+            : (batchCustom ? batchCustom.value : '');
+          const facultyId = document.getElementById('authFacultyId')?.value || '';
+          const facultyName = document.getElementById('authFacultyName')?.value || '';
+          const department = document.getElementById('authDepartment')?.value || '';
+          const adminCode = document.getElementById('authAdminCode')?.value || '';
+
+          profile = await registerWithRole({
+            name,
+            email,
+            password,
+            role: selectedRole,
+            batch,
+            facultyId,
+            facultyName,
+            department,
+            adminCode
+          });
+        } else {
+          profile = await signInWithRole({
+            email,
+            password,
+            expectedRole: selectedRole
+          });
+        }
+
         window.UI.closeModal();
-        window.UI.toast(`Signed in as ${user.email}`, 'success');
+        window.UI.toast(`Welcome, ${profile.name} (${ROLE_LABELS[profile.role]})`, 'success');
       } catch (err) {
         alertEl.textContent = err.message;
         alertEl.style.display = 'block';
         submitBtn.disabled = false;
-        submitBtn.textContent = isSignUp ? 'Create Account & Sign In' : 'Sign In with Email';
+        submitBtn.textContent = isSignUp
+          ? `Register as ${ROLE_LABELS[selectedRole]}`
+          : `Sign In to ${ROLE_LABELS[selectedRole]} Portal`;
       }
     };
   }
 
-  renderAuthForm();
+  renderModal();
 }
 
 const AuthModule = {
   init,
   openModal,
-  signIn,
-  register,
+  signInWithRole,
+  registerWithRole,
   signOut: signOutUser,
   continueAsGuest,
   getCurrentUser,
+  getProfile,
+  getRole,
   isGuestMode,
+  isReadOnly,
   shouldShowInitialPrompt,
   markPromptDismissed,
   subscribe,
