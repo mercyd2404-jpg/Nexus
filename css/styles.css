@@ -1315,3 +1315,129 @@ tr:hover td { background: #f8fafc; }
     display: none;
   }
 }
+
+/* Printable Timetable & Export Styles */
+.print-area {
+  display: none;
+}
+
+.export-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #101B35 !important;
+  }
+
+  .app-shell,
+  .modal-backdrop,
+  .toast-container {
+    display: none !important;
+  }
+
+  .print-area {
+    display: block !important;
+  }
+
+  .print-doc {
+    font-family: 'Instrument Sans', system-ui, sans-serif;
+    color: #101B35;
+  }
+
+  .print-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2px solid #101B35;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .print-title {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .print-subtitle {
+    font-size: 13px;
+    color: #434654;
+    margin-top: 2px;
+  }
+
+  .print-meta {
+    text-align: right;
+    font-size: 11.5px;
+    color: #434654;
+  }
+
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    table-layout: fixed;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 1px solid #C4C5D7;
+    padding: 6px;
+    vertical-align: top;
+  }
+
+  .print-table th {
+    background: #EAEDFF !important;
+    color: #101B35 !important;
+    text-align: center;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-time-col {
+    width: 92px;
+    font-family: 'Spline Sans Mono', monospace;
+    font-weight: 600;
+    text-align: center;
+    background: #F5F7FF !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-cell-card {
+    padding: 5px 6px;
+    border-radius: 4px;
+    border-left: 3px solid #3563E9;
+    background: #F5F7FF !important;
+    margin-bottom: 4px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-cell-card.is-lab {
+    border-left-color: #006780;
+    background: #E0F7FF !important;
+  }
+
+  .print-cell-title {
+    font-weight: 700;
+    color: #101B35;
+  }
+
+  .print-cell-meta {
+    font-size: 10px;
+    color: #434654;
+    margin-top: 1px;
+  }
+}

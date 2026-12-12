@@ -78,6 +78,8 @@ const DashboardModule = (() => {
           <button class="btn btn-outline" onclick="App.navigate('csv-upload')">📁 Upload CSV</button>
           <button class="btn btn-outline" onclick="App.navigate('conflict-detection')">🔍 Check Conflicts</button>
           <button class="btn btn-outline" onclick="App.navigate('conflict-resolution')">🛠️ Auto-Resolve Conflicts</button>
+          <button class="btn btn-outline" id="dashExportPdfBtn"><span class="material-symbols-outlined" style="font-size:16px;">picture_as_pdf</span> Export PDF</button>
+          <button class="btn btn-outline" id="dashExportIcsBtn"><span class="material-symbols-outlined" style="font-size:16px;">event</span> Export .ICS</button>
         </div>
       </div>
 
@@ -176,6 +178,20 @@ const DashboardModule = (() => {
     document.getElementById('dashDaySelect').onchange = e => {
       Store.setSelectedDay(e.target.value);
       render(container);
+    };
+
+    const masterSlots = timetables[0]?.slots || [];
+    document.getElementById('dashExportPdfBtn').onclick = () => {
+      ExportModule.exportTimetablePDF(masterSlots, {
+        role: 'admin',
+        scope: 'Institutional Master Schedule'
+      });
+    };
+    document.getElementById('dashExportIcsBtn').onclick = () => {
+      ExportModule.exportTimetableICS(masterSlots, {
+        role: 'admin',
+        scope: 'Institutional_Master'
+      });
     };
   }
 

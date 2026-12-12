@@ -705,6 +705,10 @@ const PortalModule = (() => {
               </select>
               <button type="button" class="btn btn-outline btn-sm" id="smartTodayBtn">Today</button>
               <button type="button" class="btn btn-outline btn-sm" id="smartNextDayBtn" ${dayIdx >= Store.DAYS.length - 1 ? 'disabled' : ''}>Next →</button>
+              <div class="export-btn-group">
+                <button type="button" class="btn btn-outline btn-sm" id="stuExportPdfBtn"><span class="material-symbols-outlined" style="font-size:16px;">picture_as_pdf</span> Export PDF</button>
+                <button type="button" class="btn btn-outline btn-sm" id="stuExportIcsBtn"><span class="material-symbols-outlined" style="font-size:16px;">event</span> Export .ICS</button>
+              </div>
             </div>
           </div>
         </div>
@@ -764,6 +768,27 @@ const PortalModule = (() => {
     document.getElementById('smartDaySelect').onchange = e => {
       studentSelectedDay = Store.setSelectedDay(e.target.value);
       renderStudent(container);
+    };
+
+    const getStudentExportSlots = () => {
+      if (demoActive && demoData?.classesByDay) {
+        return Store.DAYS.flatMap(day => (demoData.classesByDay[day] || []).map(c => ({ ...c, day })));
+      }
+      return weeklyBatchSlots;
+    };
+    document.getElementById('stuExportPdfBtn').onclick = () => {
+      ExportModule.exportTimetablePDF(getStudentExportSlots(), {
+        role: 'student',
+        name: studentName,
+        batch: batchId
+      });
+    };
+    document.getElementById('stuExportIcsBtn').onclick = () => {
+      ExportModule.exportTimetableICS(getStudentExportSlots(), {
+        role: 'student',
+        name: studentName,
+        batch: batchId
+      });
     };
 
     // Overview opportunity card actions
@@ -1064,6 +1089,10 @@ const PortalModule = (() => {
             </select>
             <button type="button" class="btn btn-outline btn-sm" id="facTodayBtn">Today</button>
             <button type="button" class="btn btn-outline btn-sm" id="facNextDayBtn" ${dayIdx >= Store.DAYS.length - 1 ? 'disabled' : ''}>Next →</button>
+            <div class="export-btn-group">
+              <button type="button" class="btn btn-outline btn-sm" id="facExportPdfBtn"><span class="material-symbols-outlined" style="font-size:16px;">picture_as_pdf</span> Export PDF</button>
+              <button type="button" class="btn btn-outline btn-sm" id="facExportIcsBtn"><span class="material-symbols-outlined" style="font-size:16px;">event</span> Export .ICS</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1204,6 +1233,22 @@ const PortalModule = (() => {
     document.getElementById('facDaySelect').onchange = e => {
       Store.setSelectedDay(e.target.value);
       renderFaculty(container);
+    };
+    document.getElementById('facExportPdfBtn').onclick = () => {
+      ExportModule.exportTimetablePDF(facultySlots, {
+        role: 'faculty',
+        name: facName,
+        facultyId: facId,
+        department: dept
+      });
+    };
+    document.getElementById('facExportIcsBtn').onclick = () => {
+      ExportModule.exportTimetableICS(facultySlots, {
+        role: 'faculty',
+        name: facName,
+        facultyId: facId,
+        department: dept
+      });
     };
 
     bindSlotClicks(container, facultySlots);

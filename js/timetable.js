@@ -54,11 +54,15 @@ const TimetableModule = (() => {
       <div class="card">
         <div class="card-header">
           <div class="card-title">Interactive Timetable (${activeTT.id})</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button class="btn btn-sm ${viewMode === 'department' ? 'btn-primary' : 'btn-outline'}" data-vmode="department">Department-wise</button>
             <button class="btn btn-sm ${viewMode === 'batch' ? 'btn-primary' : 'btn-outline'}" data-vmode="batch">Batch-wise</button>
             <button class="btn btn-sm ${viewMode === 'faculty' ? 'btn-primary' : 'btn-outline'}" data-vmode="faculty">Faculty-wise</button>
             <button class="btn btn-sm ${viewMode === 'room' ? 'btn-primary' : 'btn-outline'}" data-vmode="room">Room-wise</button>
+            <div class="export-btn-group">
+              <button type="button" class="btn btn-outline btn-sm" id="ttExportPdfBtn"><span class="material-symbols-outlined" style="font-size:16px;">picture_as_pdf</span> Export PDF</button>
+              <button type="button" class="btn btn-outline btn-sm" id="ttExportIcsBtn"><span class="material-symbols-outlined" style="font-size:16px;">event</span> Export .ICS</button>
+            </div>
           </div>
         </div>
         <div class="card-body">
@@ -137,6 +141,24 @@ const TimetableModule = (() => {
     document.getElementById('ttSearchInput').oninput = e => {
       searchQuery = e.target.value;
       render(container);
+    };
+
+    const adminScope = `${viewMode.toUpperCase()}: ${filterVal || 'ALL'}${dayFilterMode === 'selected' ? ` (${selectedDay})` : ''}`;
+    const exportTargetSlots = dayFilterMode === 'selected'
+      ? filteredSlots.filter(s => s.day === selectedDay)
+      : filteredSlots;
+
+    document.getElementById('ttExportPdfBtn').onclick = () => {
+      ExportModule.exportTimetablePDF(exportTargetSlots, {
+        role: 'admin',
+        scope: adminScope
+      });
+    };
+    document.getElementById('ttExportIcsBtn').onclick = () => {
+      ExportModule.exportTimetableICS(exportTargetSlots, {
+        role: 'admin',
+        scope: filterVal || 'Master'
+      });
     };
 
     container.querySelectorAll('[data-slot-id]').forEach(card => {
