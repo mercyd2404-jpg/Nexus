@@ -165,7 +165,9 @@ function buildDemoTimetable(faculty, subjects, batches, rooms) {
 
   batches.forEach(batch => {
     const batchSubjects = subjects.filter(
-      s => s.department === batch.department && String(s.semester) === String(batch.semester)
+      s => s.department === batch.department &&
+           String(s.semester) === String(batch.semester) &&
+           (!s.batchId || s.batchId === batch.id)
     );
 
     batchSubjects.forEach(subj => {
@@ -264,8 +266,11 @@ function buildDemoTimetable(faculty, subjects, batches, rooms) {
 function buildDemoDatasets() {
   const departments = [
     { id: 'DEPT-CS', name: 'Computer Science & Engineering', code: 'CSE' },
+    { id: 'DEPT-AI', name: 'Artificial Intelligence & Data Science', code: 'AIDS' },
     { id: 'DEPT-EC', name: 'Electronics & Communication', code: 'ECE' },
-    { id: 'DEPT-ME', name: 'Mechanical Engineering', code: 'ME' }
+    { id: 'DEPT-EE', name: 'Electrical & Electronics', code: 'EEE' },
+    { id: 'DEPT-ME', name: 'Mechanical Engineering', code: 'ME' },
+    { id: 'DEPT-CV', name: 'Civil Engineering', code: 'CIVIL' }
   ];
 
   const allDays = [...DAYS];
@@ -277,27 +282,60 @@ function buildDemoDatasets() {
     { id: 'FAC-104', name: 'Prof. Vikram Deshmukh', department: 'CSE', specialization: 'Operating Systems & Networks', email: 'vikram.deshmukh@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'FAC-105', name: 'Dr. Priya Menon', department: 'CSE', specialization: 'Software Engineering', email: 'priya.menon@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'FAC-109', name: 'Prof. Abhishek', department: 'CSE', specialization: 'Cloud & Distributed Systems', email: 'abhishek@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-108', name: 'Dr. Siddharth Rao', department: 'AIDS', specialization: 'Deep Learning & Neural Nets', email: 'siddharth.rao@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-110', name: 'Prof. Kavita Joshi', department: 'AIDS', specialization: 'Data Mining & Big Data', email: 'kavita.joshi@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'FAC-106', name: 'Prof. Sneha Iyer', department: 'ECE', specialization: 'Digital Signal Processing', email: 'sneha.iyer@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
-    { id: 'FAC-107', name: 'Dr. Vikram Patel', department: 'ME', specialization: 'Thermodynamics', email: 'vikram.patel@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS }
+    { id: 'FAC-111', name: 'Dr. Arjun Malhotra', department: 'ECE', specialization: 'VLSI Design & Embedded Systems', email: 'arjun.malhotra@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-112', name: 'Prof. Neha Kapoor', department: 'ECE', specialization: 'Analog & Microprocessors', email: 'neha.kapoor@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-113', name: 'Dr. Karthik Reddy', department: 'EEE', specialization: 'Power Systems & Control', email: 'karthik.reddy@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-114', name: 'Prof. Ritu Verma', department: 'EEE', specialization: 'Electrical Machines & Drives', email: 'ritu.verma@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-107', name: 'Dr. Vikram Patel', department: 'ME', specialization: 'Thermodynamics & Heat Transfer', email: 'vikram.patel@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-115', name: 'Prof. Deepak Chawla', department: 'ME', specialization: 'CAD/CAM & Manufacturing', email: 'deepak.chawla@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'FAC-116', name: 'Dr. Sunita Deshpande', department: 'CIVIL', specialization: 'Structural Analysis & Geotech', email: 'sunita.deshpande@university.edu', availableDays: allDays, availableSlots: DEFAULT_SLOTS }
   ];
 
+  // 25 courses across 6 departments & 10 batches; every faculty member teaches 2-3 weekly sessions
   const subjects = [
-    { code: 'CS301', name: 'Data Structures & Algorithms', department: 'CSE', semester: '3', facultyId: 'FAC-102', weeklyHours: 3, type: 'Theory' },
-    { code: 'CS302', name: 'Database Management Systems', department: 'CSE', semester: '3', facultyId: 'FAC-103', weeklyHours: 3, type: 'Theory' },
-    { code: 'CS303', name: 'Operating Systems & Networks', department: 'CSE', semester: '3', facultyId: 'FAC-104', weeklyHours: 3, type: 'Theory' },
-    { code: 'CS304', name: 'Software Engineering', department: 'CSE', semester: '3', facultyId: 'FAC-105', weeklyHours: 2, type: 'Theory' },
-    { code: 'CS305', name: 'AI & Machine Learning', department: 'CSE', semester: '3', facultyId: 'FAC-101', weeklyHours: 3, type: 'Theory' },
-    { code: 'CS307', name: 'Cloud & Distributed Systems', department: 'CSE', semester: '3', facultyId: 'FAC-109', weeklyHours: 2, type: 'Theory' },
-    { code: 'CS306L', name: 'Algorithms & DBMS Lab', department: 'CSE', semester: '3', facultyId: 'FAC-105', weeklyHours: 2, type: 'Lab' },
-    { code: 'EC301', name: 'Digital Signal Processing', department: 'ECE', semester: '3', facultyId: 'FAC-106', weeklyHours: 3, type: 'Theory' },
-    { code: 'ME301', name: 'Thermodynamics', department: 'ME', semester: '3', facultyId: 'FAC-107', weeklyHours: 3, type: 'Theory' }
+    { code: 'CS301', name: 'Data Structures & Algorithms', department: 'CSE', semester: '3', batchId: 'BAT-CS3C', facultyId: 'FAC-102', weeklyHours: 2, type: 'Theory' },
+    { code: 'CS302', name: 'Database Management Systems', department: 'CSE', semester: '3', batchId: 'BAT-CS3C', facultyId: 'FAC-103', weeklyHours: 2, type: 'Theory' },
+    { code: 'CS306L', name: 'Algorithms & DBMS Lab', department: 'CSE', semester: '3', batchId: 'BAT-CS3C', facultyId: 'FAC-109', weeklyHours: 2, type: 'Lab' },
+    { code: 'CS303', name: 'Operating Systems', department: 'CSE', semester: '3', batchId: 'BAT-CS3A', facultyId: 'FAC-104', weeklyHours: 2, type: 'Theory' },
+    { code: 'CS304', name: 'Software Engineering', department: 'CSE', semester: '3', batchId: 'BAT-CS3A', facultyId: 'FAC-105', weeklyHours: 2, type: 'Theory' },
+    { code: 'CS308', name: 'Discrete Mathematics', department: 'CSE', semester: '3', batchId: 'BAT-CS3A', facultyId: 'FAC-101', weeklyHours: 2, type: 'Theory' },
+    { code: 'CS501', name: 'Machine Learning', department: 'CSE', semester: '5', batchId: 'BAT-CS5A', facultyId: 'FAC-101', weeklyHours: 1, type: 'Theory' },
+    { code: 'CS502', name: 'Cloud & Distributed Systems', department: 'CSE', semester: '5', batchId: 'BAT-CS5A', facultyId: 'FAC-109', weeklyHours: 1, type: 'Theory' },
+    { code: 'CS503', name: 'Computer Networks', department: 'CSE', semester: '5', batchId: 'BAT-CS5A', facultyId: 'FAC-104', weeklyHours: 1, type: 'Theory' },
+    { code: 'CS504', name: 'Compiler Design', department: 'CSE', semester: '5', batchId: 'BAT-CS5A', facultyId: 'FAC-102', weeklyHours: 1, type: 'Theory' },
+    { code: 'AI301', name: 'Foundations of Data Science', department: 'AIDS', semester: '3', batchId: 'BAT-AI3A', facultyId: 'FAC-110', weeklyHours: 2, type: 'Theory' },
+    { code: 'AI302L', name: 'Python & Analytics Lab', department: 'AIDS', semester: '3', batchId: 'BAT-AI3A', facultyId: 'FAC-108', weeklyHours: 2, type: 'Lab' },
+    { code: 'AI501', name: 'Deep Learning & Neural Nets', department: 'AIDS', semester: '5', batchId: 'BAT-AI5B', facultyId: 'FAC-108', weeklyHours: 1, type: 'Theory' },
+    { code: 'AI502', name: 'Big Data Engineering', department: 'AIDS', semester: '5', batchId: 'BAT-AI5B', facultyId: 'FAC-110', weeklyHours: 1, type: 'Theory' },
+    { code: 'AI503', name: 'Natural Language Processing', department: 'AIDS', semester: '5', batchId: 'BAT-AI5B', facultyId: 'FAC-103', weeklyHours: 1, type: 'Theory' },
+    { code: 'EC301', name: 'Digital Signal Processing', department: 'ECE', semester: '3', batchId: 'BAT-EC3A', facultyId: 'FAC-106', weeklyHours: 2, type: 'Theory' },
+    { code: 'EC302', name: 'Analog Circuits', department: 'ECE', semester: '3', batchId: 'BAT-EC3A', facultyId: 'FAC-112', weeklyHours: 2, type: 'Theory' },
+    { code: 'EC501', name: 'VLSI Design', department: 'ECE', semester: '5', batchId: 'BAT-EC5A', facultyId: 'FAC-111', weeklyHours: 2, type: 'Theory' },
+    { code: 'EC502', name: 'Microprocessors & Interfacing', department: 'ECE', semester: '5', batchId: 'BAT-EC5A', facultyId: 'FAC-112', weeklyHours: 1, type: 'Theory' },
+    { code: 'EC503', name: 'Embedded Systems', department: 'ECE', semester: '5', batchId: 'BAT-EC5A', facultyId: 'FAC-106', weeklyHours: 1, type: 'Theory' },
+    { code: 'EE301', name: 'Power Systems I', department: 'EEE', semester: '3', batchId: 'BAT-EE3B', facultyId: 'FAC-113', weeklyHours: 3, type: 'Theory' },
+    { code: 'EE302', name: 'Electrical Machines', department: 'EEE', semester: '3', batchId: 'BAT-EE3B', facultyId: 'FAC-114', weeklyHours: 3, type: 'Theory' },
+    { code: 'ME501', name: 'Thermodynamics & Heat Transfer', department: 'ME', semester: '5', batchId: 'BAT-ME5A', facultyId: 'FAC-107', weeklyHours: 3, type: 'Theory' },
+    { code: 'ME502', name: 'CAD/CAM & Robotics', department: 'ME', semester: '5', batchId: 'BAT-ME5A', facultyId: 'FAC-115', weeklyHours: 3, type: 'Theory' },
+    { code: 'CV301', name: 'Structural Analysis', department: 'CIVIL', semester: '3', batchId: 'BAT-CV3A', facultyId: 'FAC-116', weeklyHours: 2, type: 'Theory' },
+    { code: 'CV302', name: 'Geotechnical Engineering', department: 'CIVIL', semester: '3', batchId: 'BAT-CV3A', facultyId: 'FAC-116', weeklyHours: 1, type: 'Theory' },
+    { code: 'CV303', name: 'Engineering Surveying', department: 'CIVIL', semester: '3', batchId: 'BAT-CV3A', facultyId: 'FAC-105', weeklyHours: 1, type: 'Theory' }
   ];
 
   const batches = [
-    { id: 'BAT-CS3C', department: 'CSE', semester: '3', section: 'C', studentCount: 52 },
     { id: 'BAT-CS3A', department: 'CSE', semester: '3', section: 'A', studentCount: 55 },
-    { id: 'BAT-CS3B', department: 'CSE', semester: '3', section: 'B', studentCount: 50 },
-    { id: 'BAT-EC3B', department: 'ECE', semester: '3', section: 'B', studentCount: 45 }
+    { id: 'BAT-CS3C', department: 'CSE', semester: '3', section: 'C', studentCount: 52 },
+    { id: 'BAT-CS5A', department: 'CSE', semester: '5', section: 'A', studentCount: 54 },
+    { id: 'BAT-AI3A', department: 'AIDS', semester: '3', section: 'A', studentCount: 50 },
+    { id: 'BAT-AI5B', department: 'AIDS', semester: '5', section: 'B', studentCount: 48 },
+    { id: 'BAT-EC3A', department: 'ECE', semester: '3', section: 'A', studentCount: 50 },
+    { id: 'BAT-EC5A', department: 'ECE', semester: '5', section: 'A', studentCount: 46 },
+    { id: 'BAT-EE3B', department: 'EEE', semester: '3', section: 'B', studentCount: 45 },
+    { id: 'BAT-ME5A', department: 'ME', semester: '5', section: 'A', studentCount: 48 },
+    { id: 'BAT-CV3A', department: 'CIVIL', semester: '3', section: 'A', studentCount: 44 }
   ];
 
   const rooms = [
@@ -305,8 +343,16 @@ function buildDemoDatasets() {
     { id: 'RM-102', name: 'Lecture Hall 102', type: 'Classroom', capacity: 60, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'RM-103', name: 'Seminar Room 103', type: 'Classroom', capacity: 55, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'RM-104', name: 'Lecture Hall 104', type: 'Classroom', capacity: 60, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'RM-201', name: 'Block B Hall 201', type: 'Classroom', capacity: 65, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'RM-202', name: 'Block B Hall 202', type: 'Classroom', capacity: 60, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'RM-301', name: 'Block C Hall 301', type: 'Classroom', capacity: 55, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'RM-302', name: 'Block C Hall 302', type: 'Classroom', capacity: 55, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'RM-303', name: 'Smart Classroom 303', type: 'Classroom', capacity: 60, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
     { id: 'LAB-201', name: 'Computing Lab 201', type: 'Lab', capacity: 60, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
-    { id: 'LAB-202', name: 'Systems Lab 202', type: 'Lab', capacity: 55, availableDays: allDays, availableSlots: DEFAULT_SLOTS }
+    { id: 'LAB-202', name: 'Systems Lab 202', type: 'Lab', capacity: 55, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'LAB-203', name: 'AI & Data Lab 203', type: 'Lab', capacity: 55, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'LAB-204', name: 'VLSI & DSP Lab 204', type: 'Lab', capacity: 50, availableDays: allDays, availableSlots: DEFAULT_SLOTS },
+    { id: 'LAB-205', name: 'CAD & Civil Lab 205', type: 'Lab', capacity: 50, availableDays: allDays, availableSlots: DEFAULT_SLOTS }
   ];
 
   const timetables = buildDemoTimetable(faculty, subjects, batches, rooms);

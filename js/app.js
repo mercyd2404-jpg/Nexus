@@ -126,6 +126,8 @@ const App = (() => {
     const count = Store.getAll('conflicts').length;
     const badge = document.getElementById('navConflictBadge');
     const pill = document.getElementById('engineStatusPill');
+    const optPill = document.getElementById('optimizationScorePill');
+
     if (count > 0) {
       badge.textContent = count;
       badge.style.display = 'inline-block';
@@ -135,6 +137,16 @@ const App = (() => {
       badge.style.display = 'none';
       pill.textContent = 'CSP Engine Ready';
       pill.classList.remove('warn');
+    }
+
+    if (optPill && window.OptimizerModule) {
+      const slots = Store.getAll('timetables')[0]?.slots || [];
+      const report = OptimizerModule.evaluateSchedule(slots);
+      optPill.textContent = slots.length ? `Optimization: ${report.score}/100` : 'Optimization: --/100';
+      optPill.title = slots.length
+        ? `Optimization Score: ${report.score}/100 • Student Idle Gaps: ${report.studentGapCount} • Faculty Fatigue Warnings: ${report.facultyFatigueCount} (click for breakdown)`
+        : 'Generate or load a timetable to view Optimization Score';
+      optPill.classList.toggle('warn', slots.length > 0 && report.score < 75);
     }
   }
 
@@ -161,6 +173,12 @@ const App = (() => {
       }
     };
     document.getElementById('quickGenerateBtn').onclick = () => navigate('generate');
+    const optPillBtn = document.getElementById('optimizationScorePill');
+    if (optPillBtn) {
+      optPillBtn.onclick = () => {
+        if (window.OptimizerModule) OptimizerModule.openBreakdownModal();
+      };
+    }
 
     const openAuthModal = () => {
       if (window.AuthModule) {

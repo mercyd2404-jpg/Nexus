@@ -648,22 +648,24 @@ function openModal(initialRole = 'student', initialMode = 'signin') {
             <div class="auth-divider"><span>or quick demo account (live synced schedule)</span></div>
 
             ${!isSignUp && selectedRole === 'faculty' ? `
-              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-                ${(window.Store ? window.Store.getAll('faculty') : []).slice(0, 5).map(f => `
-                  <button type="button" class="btn btn-outline btn-xs" data-demo-fac="${window.UI.escapeHtml(f.id)}">
-                    ${window.UI.escapeHtml(f.name)}
-                  </button>
-                `).join('')}
+              <div style="display:flex;gap:6px;margin-bottom:10px;">
+                <select id="demoFacQuickSelect" class="form-control form-control-sm" style="flex:1;">
+                  ${(window.Store ? window.Store.getAll('faculty') : []).map(f => `
+                    <option value="${window.UI.escapeHtml(f.id)}">${window.UI.escapeHtml(f.name)} (${window.UI.escapeHtml(f.department)} • ${window.UI.escapeHtml(f.id)})</option>
+                  `).join('')}
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" id="demoFacQuickBtn">Demo Login</button>
               </div>
             ` : ''}
 
             ${!isSignUp && selectedRole === 'student' ? `
-              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-                ${(window.Store ? window.Store.getAll('batches') : []).slice(0, 4).map(b => `
-                  <button type="button" class="btn btn-outline btn-xs" data-demo-stu="${window.UI.escapeHtml(b.id)}">
-                    Student (${window.UI.escapeHtml(b.id)})
-                  </button>
-                `).join('')}
+              <div style="display:flex;gap:6px;margin-bottom:10px;">
+                <select id="demoStuQuickSelect" class="form-control form-control-sm" style="flex:1;">
+                  ${(window.Store ? window.Store.getAll('batches') : []).map(b => `
+                    <option value="${window.UI.escapeHtml(b.id)}">${window.UI.escapeHtml(b.id)} — ${window.UI.escapeHtml(b.department)} Sem ${window.UI.escapeHtml(b.semester)}</option>
+                  `).join('')}
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" id="demoStuQuickBtn">Demo Login</button>
               </div>
             ` : ''}
 
@@ -732,9 +734,11 @@ function openModal(initialRole = 'student', initialMode = 'signin') {
     document.getElementById('authGuestBtn').onclick = () => continueAsGuest(true);
     document.getElementById('authSkipBtn').onclick = () => continueAsGuest(false);
 
-    document.querySelectorAll('[data-demo-fac]').forEach(btn => {
-      btn.onclick = () => {
-        const fac = (window.Store ? window.Store.getAll('faculty') : []).find(f => f.id === btn.dataset.demoFac);
+    const demoFacBtn = document.getElementById('demoFacQuickBtn');
+    const demoFacSelect = document.getElementById('demoFacQuickSelect');
+    if (demoFacBtn && demoFacSelect) {
+      demoFacBtn.onclick = () => {
+        const fac = (window.Store ? window.Store.getAll('faculty') : []).find(f => f.id === demoFacSelect.value);
         if (!fac) return;
         enterDemoRole('faculty', {
           name: fac.name,
@@ -744,18 +748,20 @@ function openModal(initialRole = 'student', initialMode = 'signin') {
           department: fac.department
         });
       };
-    });
+    }
 
-    document.querySelectorAll('[data-demo-stu]').forEach(btn => {
-      btn.onclick = () => {
-        const batchId = btn.dataset.demoStu;
+    const demoStuBtn = document.getElementById('demoStuQuickBtn');
+    const demoStuSelect = document.getElementById('demoStuQuickSelect');
+    if (demoStuBtn && demoStuSelect) {
+      demoStuBtn.onclick = () => {
+        const batchId = demoStuSelect.value;
         enterDemoRole('student', {
           name: `Student (${batchId})`,
           email: `${batchId.toLowerCase()}@university.edu`,
           batch: batchId
         });
       };
-    });
+    }
 
     const form = document.getElementById('authForm');
     form.onsubmit = async e => {

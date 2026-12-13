@@ -144,17 +144,27 @@ const DemoShowcase = (() => {
         (s.facultyId === facId || s.roomId === roomId || s.batchId === batchId)
       );
 
+    let bestCandidate = null;
+    let bestScore = -1;
+
     for (const day of Store.DAYS) {
       for (const time of Store.DEFAULT_SLOTS) {
         for (const room of validRooms) {
           if (blockedDay === day && blockedTime === time && blockedRoomId === room.id) continue;
           if (!isOccupied(day, time, targetSlot.facultyId, room.id, targetSlot.batchId)) {
-            return { day, slot: time, roomId: room.id, roomName: room.name };
+            const candidate = { day, slot: time, roomId: room.id, roomName: room.name };
+            if (!window.OptimizerModule) return candidate;
+            const simulated = [...others, { ...targetSlot, ...candidate }];
+            const score = OptimizerModule.evaluateSchedule(simulated).score;
+            if (score > bestScore) {
+              bestScore = score;
+              bestCandidate = candidate;
+            }
           }
         }
       }
     }
-    return null;
+    return bestCandidate;
   }
 
   async function runStep3(customBlock) {
@@ -199,17 +209,20 @@ const DemoShowcase = (() => {
     await Store.saveAll('conflicts', afterConflicts);
 
     const afterLabel = `${affected.day} ${affected.slot} • ${affected.roomName} (${affected.roomId})`;
+    const optReport = window.OptimizerModule
+      ? OptimizerModule.evaluateSchedule(slots)
+      : { score: 100, studentGapCount: 0, facultyFatigueCount: 0 };
 
     lastStep = 3;
     statusBanner = {
       type: 'success',
-      title: `✓ Dynamic Auto-Swap Executed — Schedule Healed (${afterConflicts.length} Clashes)`,
-      detail: `Blocked slot for ${affected.subjectCode} (${affected.batchId}) was automatically rescheduled.`,
+      title: `✓ Dynamic Auto-Swap Executed — Schedule Healed (${afterConflicts.length} Clashes • Optimization Score: ${optReport.score}/100)`,
+      detail: `Blocked slot for ${affected.subjectCode} (${affected.batchId}) was automatically rescheduled to maximize compactness (${optReport.studentGapCount} idle gaps, ${optReport.facultyFatigueCount} fatigue warnings).`,
       diff: `Before: ${beforeLabel}  →  After: ${afterLabel}`
     };
 
     if (window.UI) {
-      UI.toast(`Auto-Swap Complete (0 Clashes): ${affected.subjectCode} moved to ${afterLabel}`, 'success');
+      UI.toast(`Auto-Swap Complete (0 Clashes, Score: ${optReport.score}/100): ${affected.subjectCode} moved to ${afterLabel}`, 'success');
     }
     if (window.App) App.navigate('timetable');
     syncContainer();

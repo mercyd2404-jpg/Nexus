@@ -49,11 +49,19 @@ const TimetableModule = (() => {
 
     const selectedDay = Store.getSelectedDay ? Store.getSelectedDay() : Store.DAYS[0];
     const visibleDays = dayFilterMode === 'selected' ? [selectedDay] : Store.DAYS;
+    const optReport = window.OptimizerModule
+      ? OptimizerModule.evaluateSchedule(slots)
+      : { score: 100, studentGapCount: 0, facultyFatigueCount: 0, warnedSlotIds: new Set(), warnedGapKeys: new Set() };
 
     container.innerHTML = `
       <div class="card">
         <div class="card-header">
-          <div class="card-title">Interactive Timetable (${activeTT.id})</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="card-title">Interactive Timetable (${activeTT.id})</div>
+            <button type="button" class="badge ${optReport.score >= 85 ? 'badge-success' : 'badge-warning'}" id="ttOptScoreBtn" style="border:none;cursor:pointer;" title="Click to view Student Idle Gaps &amp; Faculty Fatigue breakdown">
+              Optimization Score: ${optReport.score}/100
+            </button>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button class="btn btn-sm ${viewMode === 'department' ? 'btn-primary' : 'btn-outline'}" data-vmode="department">Department-wise</button>
             <button class="btn btn-sm ${viewMode === 'batch' ? 'btn-primary' : 'btn-outline'}" data-vmode="batch">Batch-wise</button>
@@ -107,14 +115,19 @@ const TimetableModule = (() => {
                     <td class="tt-time-col">${timeSlot}</td>
                     ${visibleDays.map(day => {
                       const cellSlots = filteredSlots.filter(s => s.day === day && s.slot === timeSlot);
+                      const isBatchGapWarn = viewMode === 'batch' && optReport.warnedGapKeys.has(`${filterVal}__${day}__${timeSlot}`);
                       return `<td class="${day === selectedDay ? 'tt-active-day' : ''}">
-                        ${cellSlots.length ? cellSlots.map(cs => `
-                          <div class="tt-slot-card ${cs.type === 'Lab' ? 'lab' : ''} ${conflictSlotIds.has(cs.id) ? 'conflict' : ''}" data-slot-id="${UI.escapeHtml(cs.id)}">
+                        ${cellSlots.length ? cellSlots.map(cs => {
+                          const hasSoftWarn = optReport.warnedSlotIds.has(cs.id);
+                          return `
+                          <div class="tt-slot-card ${cs.type === 'Lab' ? 'lab' : ''} ${conflictSlotIds.has(cs.id) ? 'conflict' : ''} ${hasSoftWarn ? 'soft-warn' : ''}" data-slot-id="${UI.escapeHtml(cs.id)}">
+                            ${hasSoftWarn ? '<span class="soft-warn-tag" title="Faculty consecutive / back-to-back fatigue warning">⚠ Fatigue</span>' : ''}
                             <div class="tt-slot-title">${UI.escapeHtml(cs.subjectCode)} — ${UI.escapeHtml(cs.subjectName)}</div>
                             <div class="tt-slot-meta">${UI.escapeHtml(cs.facultyName)}</div>
                             <div class="tt-slot-meta">${UI.escapeHtml(cs.roomName)} • ${UI.escapeHtml(cs.batchId)}</div>
                           </div>
-                        `).join('') : '<div class="tt-free-slot">Free / Self-Study Slot</div>'}
+                        `;
+                        }).join('') : `<div class="tt-free-slot ${isBatchGapWarn ? 'soft-gap-warn' : ''}" title="${isBatchGapWarn ? 'Student Idle Gap: sandwiched between two scheduled classes' : ''}">${isBatchGapWarn ? '⚠ Student Idle Gap' : 'Free / Self-Study Slot'}</div>`}
                       </td>`;
                     }).join('')}
                   </tr>
@@ -172,6 +185,13 @@ const TimetableModule = (() => {
         scope: filterVal || 'Master'
       });
     };
+
+    const ttOptScoreBtn = document.getElementById('ttOptScoreBtn');
+    if (ttOptScoreBtn) {
+      ttOptScoreBtn.onclick = () => {
+        if (window.OptimizerModule) OptimizerModule.openBreakdownModal(slots);
+      };
+    }
 
     container.querySelectorAll('[data-slot-id]').forEach(card => {
       card.onclick = () => openSlotModal(container, activeTT, card.dataset.slotId);

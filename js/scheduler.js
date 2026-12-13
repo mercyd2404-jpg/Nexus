@@ -115,7 +115,9 @@ const SchedulerModule = (() => {
     const tasks = [];
     allBatches.forEach(batch => {
       const batchSubjects = allSubjects.filter(s =>
-        s.department === batch.department && String(s.semester) === String(batch.semester)
+        s.department === batch.department &&
+        String(s.semester) === String(batch.semester) &&
+        (!s.batchId || s.batchId === batch.id)
       );
       batchSubjects.forEach(subj => {
         if (subj.type === 'Lab') {
@@ -162,6 +164,10 @@ const SchedulerModule = (() => {
       return;
     }
 
+    const optReport = window.OptimizerModule
+      ? OptimizerModule.evaluateSchedule(finalResult.assignments)
+      : { score: 100, studentGapCount: 0, facultyFatigueCount: 0 };
+
     // Validate before saving
     const timetableRecord = {
       id: 'TT-' + Date.now(),
@@ -169,7 +175,12 @@ const SchedulerModule = (() => {
       semester: sem || 'ALL',
       createdAt: new Date().toISOString(),
       slots: finalResult.assignments,
-      unscheduled: []
+      unscheduled: [],
+      optimizationScore: optReport.score,
+      optimizationSummary: {
+        studentGapCount: optReport.studentGapCount,
+        facultyFatigueCount: optReport.facultyFatigueCount
+      }
     };
 
     const existingTT = Store.getAll('timetables');
@@ -179,13 +190,16 @@ const SchedulerModule = (() => {
     // Run conflict check to ensure 0 conflicts
     const detected = ConflictsModule.detectConflicts(finalResult.assignments);
     Store.saveAll('conflicts', detected);
-    Store.logActivity('Generated Timetable', `Scheduled ${finalResult.assignments.length} classes (${detected.length} conflicts)`);
+    if (window.App) App.updateConflictBadge();
+    Store.logActivity('Generated Timetable', `Scheduled ${finalResult.assignments.length} classes (${detected.length} conflicts, Optimization Score: ${optReport.score}/100)`);
 
     out.innerHTML = `
       <div class="alert alert-success">
-        <strong>Timetable Generated &amp; Validated!</strong> Scheduled <strong>${finalResult.assignments.length}</strong> class slots across ${allBatches.length} batch(es) with <strong>0</strong> hard-constraint violations.
-        <div style="margin-top:10px;">
+        <strong>Timetable Generated &amp; Validated!</strong> Scheduled <strong>${finalResult.assignments.length}</strong> class slots across ${allBatches.length} batch(es) with <strong>0</strong> hard-constraint violations
+        and an <strong>Optimization Score of ${optReport.score}/100</strong> (${optReport.studentGapCount} student idle gap(s), ${optReport.facultyFatigueCount} faculty fatigue warning(s)).
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-primary btn-sm" onclick="App.navigate('timetable')">📅 Open Interactive Timetable</button>
+          <button class="btn btn-outline btn-sm" onclick="OptimizerModule.openBreakdownModal()">View Score Breakdown</button>
         </div>
       </div>
     `;
@@ -256,8 +270,10 @@ const SchedulerModule = (() => {
               (a.facultyId === fac.id || a.roomId === room.id || a.batchId === task.batch.id)
             );
             if (!conflict) {
-              if (enforceSpacing && exceedsMaxConsecutive(day, neededSlots, fac.id, task.batch.id)) {
-                continue;
+              if (enforceSpacing) {
+                if (exceedsMaxConsecutive(day, neededSlots, fac.id, task.batch.id)) continue;
+                const facWeeklyCount = assignments.filter(a => a.facultyId === fac.id).length;
+                if (facWeeklyCount + neededSlots.length > 3) continue;
               }
               domain.push({ day, sIdx, neededSlots, room, fac });
             }
@@ -302,7 +318,7 @@ const SchedulerModule = (() => {
 
       const [task] = unassigned.splice(bestIdx, 1);
 
-      // Value ordering heuristic: spread subjects across different days and balance daily load per batch
+      // Value ordering heuristic: spread subjects across different days and maximize Soft-Constraint Optimization Score
       const orderedDomain = [...bestDomain].sort((a, b) => {
         const aSameSubjOnDay = assignments.filter(
           x => x.batchId === task.batch.id && x.day === a.day && x.subjectCode === task.subject.code
@@ -312,6 +328,12 @@ const SchedulerModule = (() => {
         ).length;
         if (aSameSubjOnDay !== bSameSubjOnDay) return aSameSubjOnDay - bSameSubjOnDay;
 
+        if (window.OptimizerModule) {
+          const aScore = OptimizerModule.scoreCandidateDelta(assignments, task, a);
+          const bScore = OptimizerModule.scoreCandidateDelta(assignments, task, b);
+          if (aScore !== bScore) return bScore - aScore;
+        }
+
         const aBatchDayCount = assignments.filter(
           x => x.batchId === task.batch.id && x.day === a.day
         ).length;
@@ -319,18 +341,6 @@ const SchedulerModule = (() => {
           x => x.batchId === task.batch.id && x.day === b.day
         ).length;
         if (aBatchDayCount !== bBatchDayCount) return aBatchDayCount - bBatchDayCount;
-
-        // Prefer leaving a 1-hour gap rather than packing adjacent slots when possible
-        const hasAdjacent = (day, sIdx) => {
-          const prevSlot = slotsList[sIdx - 1];
-          const nextSlot = slotsList[sIdx + 1];
-          return assignments.some(
-            x => x.batchId === task.batch.id && x.day === day && (x.slot === prevSlot || x.slot === nextSlot)
-          ) ? 1 : 0;
-        };
-        const aAdj = hasAdjacent(a.day, a.sIdx);
-        const bAdj = hasAdjacent(b.day, b.sIdx);
-        if (aAdj !== bAdj) return aAdj - bAdj;
 
         return a.sIdx - b.sIdx;
       });

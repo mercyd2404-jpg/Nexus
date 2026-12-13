@@ -287,6 +287,8 @@ const ConflictsModule = (() => {
     const fac = faculty.find(f => f.id === target.facultyId);
 
     const backup = { ...target };
+    let bestMove = null;
+    let bestOptScore = -1;
 
     for (const day of Store.DAYS) {
       if (fac && !(fac.availableDays || []).includes(day)) continue;
@@ -305,12 +307,24 @@ const ConflictsModule = (() => {
 
           const newConflicts = detectConflicts(slots);
           if (newConflicts.length < conflicts.length) {
-            Store.saveAll('timetables', timetables);
-            Store.logActivity('Auto-Resolved Conflict', `Moved ${target.subjectCode} (${target.batchId}) to ${day} ${timeSlot} in ${room.name}`);
-            return true;
+            const optScore = window.OptimizerModule ? OptimizerModule.evaluateSchedule(slots).score : 100;
+            if (optScore > bestOptScore) {
+              bestOptScore = optScore;
+              bestMove = { day, timeSlot, roomId: room.id, roomName: room.name };
+            }
           }
         }
       }
+    }
+
+    if (bestMove) {
+      target.day = bestMove.day;
+      target.slot = bestMove.timeSlot;
+      target.roomId = bestMove.roomId;
+      target.roomName = bestMove.roomName;
+      Store.saveAll('timetables', timetables);
+      Store.logActivity('Auto-Resolved Conflict', `Moved ${target.subjectCode} (${target.batchId}) to ${bestMove.day} ${bestMove.timeSlot} in ${bestMove.roomName} (Opt Score: ${bestOptScore}/100)`);
+      return true;
     }
 
     Object.assign(target, backup);

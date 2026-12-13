@@ -25,14 +25,18 @@ const DashboardModule = (() => {
       unscheduledCount += (tt.unscheduled || []).length;
     });
 
+    const optReport = window.OptimizerModule
+      ? OptimizerModule.evaluateSchedule(timetables[0]?.slots || [])
+      : { score: 100, grade: 'Optimal', studentGapCount: 0, facultyFatigueCount: 0 };
+
     const kpis = [
       { label: adminDay.isToday ? 'Classes Today' : `Classes on ${selectedDay}`, value: adminDay.totalClasses, sub: `${adminDay.completedClasses} Completed • ${adminDay.upcomingClasses} Upcoming`, icon: '📅' },
+      { label: 'Optimization Score', value: `${optReport.score}/100`, sub: `${optReport.studentGapCount} Idle Gaps • ${optReport.facultyFatigueCount} Fatigue Warn`, icon: '✨' },
       { label: 'Total Departments', value: depts.length, icon: '🏛️' },
       { label: 'Total Faculty', value: faculty.length, icon: '👩‍🏫' },
       { label: 'Total Subjects', value: subjects.length, icon: '📚' },
       { label: 'Student Batches', value: batches.length, icon: '🎓' },
       { label: 'Classrooms & Labs', value: rooms.length, icon: '🏫' },
-      { label: 'Scheduled Classes', value: scheduledCount, icon: '✅' },
       { label: 'Detected Conflicts', value: conflicts.length, icon: '⚠️' }
     ];
 
@@ -121,8 +125,15 @@ const DashboardModule = (() => {
                 ${conflicts.length === 0 ? '0 Conflicts (Healthy)' : `${conflicts.length} Conflict(s) Detected`}
               </span>
             </p>
+            <p style="margin-bottom:10px;">
+              <strong>Optimization Quality:</strong>
+              <span class="badge ${optReport.score >= 85 ? 'badge-success' : 'badge-warning'}" style="margin-left:8px;">
+                ${optReport.score}/100 (${UI.escapeHtml(optReport.grade)})
+              </span>
+              <button type="button" class="btn btn-outline btn-xs" style="margin-left:8px;" id="dashOptBreakdownBtn">View Breakdown</button>
+            </p>
             <p style="color:var(--text-muted);font-size:13px;">
-              All metrics are dynamically synced with Cloud Firestore in real time.
+              Student Idle Gaps: <strong>${optReport.studentGapCount}</strong> • Faculty Fatigue Warnings: <strong>${optReport.facultyFatigueCount}</strong>
             </p>
           </div>
         </div>
@@ -195,6 +206,12 @@ const DashboardModule = (() => {
         scope: 'Institutional_Master'
       });
     };
+    const dashOptBtn = document.getElementById('dashOptBreakdownBtn');
+    if (dashOptBtn) {
+      dashOptBtn.onclick = () => {
+        if (window.OptimizerModule) OptimizerModule.openBreakdownModal(masterSlots);
+      };
+    }
   }
 
   function drawBarChart(canvasId, labels, series) {
